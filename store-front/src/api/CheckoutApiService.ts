@@ -1,0 +1,25 @@
+import { apiClient } from "./ApiClient";
+import type { Color } from "../components/items/types";
+
+/* ---------- Checkout API Service ---------- */
+
+// mirrors com.spring.store.checkout.CheckoutRequest
+export type CheckoutRequest = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  lines: { itemLineId: number; quantity: number; color: Color }[];
+};
+
+// mirrors com.spring.store.checkout.CheckoutResponse (totals include quantity discounts)
+export type CheckoutResponse = {
+  orderId: number;
+  customerId: number;
+  orderSubtotal: number;
+  totalDiscount: number;
+  grandTotal: number;
+};
+
+// creates (or reuses, by email) the customer, then the order and its order item lines
+export const submitCheckout = (request: CheckoutRequest) =>
+  apiClient.post<CheckoutResponse>("/checkout", request);

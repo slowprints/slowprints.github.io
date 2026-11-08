@@ -1,23 +1,43 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { retrieveItem, retrieveItemLines } from "../../api/ItemApiService";
-import type { Item, ItemLine } from "./types";
+import { useCart } from "../cart/CartContext";
+import ColorSwatch from "./ColorSwatch";
+import { colorLabel, sortColors } from "./colors";
+import { formatCents, formatPrice, toCents } from "../../utils/money";
+import { formatPercent, priceLines, quantityByPrice, rulesForPrice } from "../../utils/pricing";
+import { useDiscountRules } from "../discount/DiscountRulesContext";
+import type { Color, Item, ItemLine } from "./types";
 
-const formatPrice = (price: number) => `$${price.toFixed(2)}`;
+const MIN_QTY = 1;
+const MAX_QTY = 999;
 
-// Child page of Items: base info for one item (name + price per size)
+const sizeText = (line: ItemLine) =>
+  `Size ${line.size} · ${line.length} × ${line.width}${line.height ? ` × ${line.height}` : ""}`;
+
+// Child page of Items: pick size, quantity and color, then add to cart
 export default function ItemDetailComponent() {
   const { id } = useParams<{ id: string }>();
+  const { addToCart, lines: cartLines } = useCart();
+  const rules = useDiscountRules();
 
   const [item, setItem] = useState<Item | null>(null);
   const [lines, setLines] = useState<ItemLine[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedLineId, setSelectedLineId] = useState<number | null>(null);
+  const [quantityInput, setQuantityInput] = useState<string>("1"); // string so the box can be cleared while typing
+  const [color, setColor] = useState<Color | null>(null);
+  const [addedMessage, setAddedMessage] = useState<string | null>(null);
+
   useEffect(() => {
     if (!id) return;
     setLoading(true);
     setError(null);
+    setColor(null);
+    setQuantityInput("1");
+    setAddedMessage(null);
 
     Promise.all([retrieveItem(Number(id)), retrieveItemLines(Number(id))])
       .then(([itemResponse, linesResponse]) => {
@@ -25,8 +45,12 @@ export default function ItemDetailComponent() {
           setError(`Item ${id} not found.`);
           return;
         }
+        const sorted = [...linesResponse.data].sort((a, b) => a.size - b.size);
         setItem(itemResponse.data);
-        setLines([...linesResponse.data].sort((a, b) => a.size - b.size));
+        setLines(sorted);
+        // defaults: first size, quantity 1 (set above), first color -> "Add to cart" works right away
+        setSelectedLineId(sorted[0]?.itemLineId ?? null);
+        setColor(sortColors(itemResponse.data.colors)[0] ?? null);
       })
       .catch((err) => {
         console.log(err);
@@ -34,6 +58,41 @@ export default function ItemDetailComponent() {
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  const selectedLine = lines.find((l) => l.itemLineId === selectedLineId) ?? null;
+  const quantity = Number.parseInt(quantityInput, 10);
+  const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
+  const colors = item ? sortColors(item.colors) : [];
+  const canAdd = !!selectedLine && quantityValid && !!color;
+
+  // discounts: rules for the selected size's price, counting what's already in the cart at that price
+  const matchingRules = selectedLine ? rulesForPrice(rules, selectedLine.price) : [];
+  const inCartAtPrice = selectedLine
+    ? quantityByPrice(cartLines).get(toCents(selectedLine.price)) ?? 0
+    : 0;
+  // what this quantity would cost once added (priced together with the current cart)
+  const cost =
+    selectedLine && quantityValid
+      ? priceLines([...cartLines, { unitPrice: selectedLine.price, quantity }], rules).lines[cartLines.length]
+      : null;
+  // the next threshold not yet reached, for an "add N more" hint
+  const nextRule = quantityValid
+    ? matchingRules.find((r) => inCartAtPrice + quantity < r.minQuantity)
+    : undefined;
+
+  function handleAddToCart() {
+    if (!item || !selectedLine || !color || !quantityValid) return;
+    addToCart({
+      itemLineId: selectedLine.itemLineId,
+      itemId: item.id,
+      itemName: item.name,
+      sizeLabel: lines.length > 1 ? `Size ${selectedLine.size}` : null,
+      unitPrice: selectedLine.price,
+      quantity,
+      color,
+    });
+    setAddedMessage(`Added ${quantity} × ${item.name} (${colorLabel(color)}) to your cart.`);
+  }
 
   return (
     <div className="container py-4">
@@ -45,34 +104,122 @@ export default function ItemDetailComponent() {
       {!loading && error && <div className="alert alert-danger">{error}</div>}
 
       {!loading && !error && item && (
-        <>
-          <h1 className="text-capitalize">{item.name}</h1>
+        <div className="item-detail">
+          <h1 className="text-capitalize mb-3">{item.name}</h1>
 
-          {lines.length === 0 && <p className="text-muted">No price set yet.</p>}
+          {lines.length === 0 ? (
+            <p className="text-muted">This item isn't for sale yet (no price set).</p>
+          ) : (
+            <>
+              {/* Size (only when there's a choice) */}
+              {lines.length > 1 && (
+                <div className="mb-3">
+                  <div className="form-label fw-semibold">Size</div>
+                  <div className="d-flex flex-wrap gap-2" role="group" aria-label="Size">
+                    {lines.map((line) => (
+                      <button
+                        key={line.itemLineId}
+                        type="button"
+                        className={`btn ${line.itemLineId === selectedLineId ? "btn-dark" : "btn-outline-dark"}`}
+                        aria-pressed={line.itemLineId === selectedLineId}
+                        onClick={() => setSelectedLineId(line.itemLineId)}
+                      >
+                        {sizeText(line)} — {formatPrice(line.price)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-          {lines.length === 1 && (
-            <p className="fs-4">{formatPrice(lines[0].price)}</p>
+              {/* Price */}
+              <p className="mb-3">
+                <span className="fw-semibold">Price:</span>{" "}
+                {selectedLine && `${formatPrice(selectedLine.price)} each`}
+              </p>
+
+              {/* Discount note when this price matches a discount rule */}
+              {selectedLine && matchingRules.length > 0 && (
+                <div className="discount-note-box mb-3">
+                  {matchingRules.map((rule) => (
+                    <div key={rule.id} className="fw-semibold">
+                      Buy {rule.minQuantity}+, save {formatPercent(rule.discountPercent)}
+                    </div>
+                  ))}
+                  <div className="small">
+                    All items priced {formatPrice(selectedLine.price)} count together, including other items in your cart
+                    {inCartAtPrice > 0 && ` (you have ${inCartAtPrice} already)`}.
+                  </div>
+                </div>
+              )}
+
+              {/* Quantity: number box (browser shows up/down arrows) */}
+              <div className="mb-3">
+                <label htmlFor="quantity" className="form-label fw-semibold">Quantity</label>
+                <input
+                  id="quantity"
+                  type="number"
+                  className={`form-control qty-input${quantityValid ? "" : " is-invalid"}`}
+                  min={MIN_QTY}
+                  max={MAX_QTY}
+                  step={1}
+                  value={quantityInput}
+                  onChange={(e) => setQuantityInput(e.target.value)}
+                />
+                <div className="invalid-feedback">Enter a whole number from {MIN_QTY} to {MAX_QTY}.</div>
+              </div>
+
+              {/* Color */}
+              <div className="mb-3">
+                <div className="form-label">
+                  <span className="fw-semibold">Color:</span> {color ? colorLabel(color) : "none selected"}
+                </div>
+                {colors.length === 0 ? (
+                  <p className="text-muted">No colors available for this item yet.</p>
+                ) : (
+                  <div className="d-flex flex-wrap gap-2" role="group" aria-label="Color">
+                    {colors.map((c) => (
+                      <ColorSwatch key={c} color={c} selected={c === color} onSelect={setColor} />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Cost = quantity x price, minus any quantity discount */}
+              <div className="mb-3">
+                <p className="fs-4 mb-0">
+                  <span className="fw-semibold">Cost:</span>{" "}
+                  {!cost && "—"}
+                  {cost && cost.discountCents === 0 && formatCents(cost.subtotalCents)}
+                  {cost && cost.discountCents > 0 && (
+                    <>
+                      <s className="text-muted fs-5">{formatCents(cost.subtotalCents)}</s>{" "}
+                      {formatCents(cost.totalCents)}{" "}
+                      <span className="badge text-bg-success align-middle fs-6">{formatPercent(cost.percent)} off</span>
+                    </>
+                  )}
+                </p>
+                {nextRule && selectedLine && (
+                  <div className="small text-success">
+                    Add {nextRule.minQuantity - inCartAtPrice - quantity} more at {formatPrice(selectedLine.price)} to
+                    save {formatPercent(nextRule.discountPercent)}.
+                  </div>
+                )}
+              </div>
+
+              <button type="button" className="btn btn-primary btn-lg" disabled={!canAdd} onClick={handleAddToCart}>
+                Add to cart
+              </button>
+              {!color && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
+
+              {addedMessage && (
+                <div className="alert alert-success mt-3 d-flex flex-wrap gap-2 align-items-center" role="status">
+                  {addedMessage}
+                  <Link to="/cart" className="alert-link">View cart</Link>
+                </div>
+              )}
+            </>
           )}
-
-          {lines.length > 1 && (
-            <table className="table w-auto">
-              <thead>
-                <tr>
-                  <th>Size</th>
-                  <th>Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((line) => (
-                  <tr key={line.itemLineId}>
-                    <td>{line.size}</td>
-                    <td>{formatPrice(line.price)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
+        </div>
       )}
     </div>
   );

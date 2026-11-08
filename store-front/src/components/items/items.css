@@ -9,3 +9,57 @@
   transform: translateY(-2px);
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
 }
+
+.item-detail {
+  max-width: 640px;
+}
+
+.qty-input {
+  max-width: 8rem;
+}
+
+/* color squares */
+.color-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.color-swatch-button {
+  padding: 0;
+  cursor: pointer;
+}
+
+.color-swatch-button:hover {
+  transform: scale(1.08);
+}
+
+/* selected color: thin white gap, then a small blue ring */
+.color-swatch-button.selected {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0d6efd;
+}
+
+.color-swatch-button:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 4px;
+}
+
+/* discount notes */
+.discount-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #146c43;
+  background: #d1e7dd;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+}
+
+.discount-note-box {
+  color: #0f5132;
+  background: #d1e7dd;
+  border: 1px solid #a3cfbb;
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+}

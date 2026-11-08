@@ -1,0 +1,137 @@
+package com.spring.store.checkout;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.spring.store.discount.DiscountService;
+import com.spring.store.discount.OrderDiscountBreakdown;
+import com.spring.store.itemline.ItemLine;
+import com.spring.store.itemline.ItemLineRepository;
+import com.spring.store.items.Item;
+import com.spring.store.items.ItemRepository;
+import com.spring.store.order.Order;
+import com.spring.store.order.OrderRepository;
+import com.spring.store.orderitemsline.OrderItemsLine;
+import com.spring.store.orderitemsline.OrderItemsLineRepository;
+import com.spring.store.customer.Customer;
+import com.spring.store.customer.CustomerRepository;
+
+@Service
+public class CheckoutService {
+
+	private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+	private static final int MAX_NAME = 100;
+	private static final int MAX_EMAIL = 255;
+	private static final int MAX_QUANTITY = 999;
+
+	private final CustomerRepository customerRepository;
+	private final OrderRepository orderRepository;
+	private final OrderItemsLineRepository orderItemsLineRepository;
+	private final ItemLineRepository itemLineRepository;
+	private final ItemRepository itemRepository;
+	private final DiscountService discountService;
+
+	public CheckoutService(CustomerRepository customerRepository, OrderRepository orderRepository,
+			OrderItemsLineRepository orderItemsLineRepository, ItemLineRepository itemLineRepository,
+			ItemRepository itemRepository, DiscountService discountService) {
+		this.customerRepository = customerRepository;
+		this.orderRepository = orderRepository;
+		this.orderItemsLineRepository = orderItemsLineRepository;
+		this.itemLineRepository = itemLineRepository;
+		this.itemRepository = itemRepository;
+		this.discountService = discountService;
+	}
+
+	// customer + order + order lines are saved together: if anything fails, nothing is saved
+	@Transactional
+	public CheckoutResponse checkout(CheckoutRequest request) {
+		String firstName = requireText(request.firstName(), "First name", MAX_NAME);
+		String lastName = requireText(request.lastName(), "Last name", MAX_NAME);
+		String email = requireText(request.email(), "Email", MAX_EMAIL);
+		if (!EMAIL.matcher(email).matches()) {
+			throw badRequest("Email is not valid");
+		}
+		List<CheckoutRequest.Line> lines = request.lines();
+		if (lines == null || lines.isEmpty()) {
+			throw badRequest("Cart is empty");
+		}
+		validateLines(lines);
+
+		// returning customer (same email) -> reuse their row and refresh their name
+		Customer customer = customerRepository.findByEmailIgnoreCase(email)
+			.orElseGet(() -> new Customer(firstName, lastName, email));
+		customer.setFirstName(firstName);
+		customer.setLastName(lastName);
+		customer = customerRepository.save(customer);
+
+		Order order = orderRepository.save(new Order(customer.getCustomerId(), false));
+
+		for (CheckoutRequest.Line line : lines) {
+			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), line.itemLineId(),
+				line.quantity(), line.color(), null, null));
+		}
+
+		OrderDiscountBreakdown totals = discountService.calculate(order.getId());
+		return new CheckoutResponse(order.getId(), customer.getCustomerId(),
+			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal());
+	}
+
+	// every line must reference a real item line, a sane quantity, and a color that item comes in
+	private void validateLines(List<CheckoutRequest.Line> lines) {
+		Set<Integer> itemLineIds = lines.stream()
+			.map(CheckoutRequest.Line::itemLineId)
+			.collect(Collectors.toSet());
+		Map<Integer, ItemLine> itemLines = itemLineRepository.findAllById(itemLineIds).stream()
+			.collect(Collectors.toMap(ItemLine::getItemLineId, Function.identity()));
+		Set<Integer> itemIds = itemLines.values().stream()
+			.map(ItemLine::getItemId)
+			.collect(Collectors.toSet());
+		Map<Integer, Item> items = itemRepository.findAllById(itemIds).stream()
+			.collect(Collectors.toMap(Item::getId, Function.identity()));
+
+		for (CheckoutRequest.Line line : lines) {
+			ItemLine itemLine = itemLines.get(line.itemLineId());
+			if (itemLine == null) {
+				throw badRequest("Item line " + line.itemLineId() + " does not exist");
+			}
+			if (line.quantity() < 1 || line.quantity() > MAX_QUANTITY) {
+				throw badRequest("Quantity must be between 1 and " + MAX_QUANTITY);
+			}
+			Item item = items.get(itemLine.getItemId());
+			if (item == null) {
+				throw badRequest("Item for item line " + line.itemLineId() + " does not exist");
+			}
+			if (line.color() == null) {
+				throw badRequest("Pick a color for " + item.getName());
+			}
+			if (!item.getColors().contains(line.color())) {
+				throw badRequest(item.getName() + " is not available in " + line.color());
+			}
+		}
+	}
+
+	private String requireText(String value, String field, int maxLength) {
+		if (value == null || value.isBlank()) {
+			throw badRequest(field + " is required");
+		}
+		String trimmed = value.trim();
+		if (trimmed.length() > maxLength) {
+			throw badRequest(field + " must be at most " + maxLength + " characters");
+		}
+		return trimmed;
+	}
+
+	private ResponseStatusException badRequest(String message) {
+		return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+	}
+
+}

@@ -1,0 +1,202 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { submitCheckout, type CheckoutResponse } from "../../api/CheckoutApiService";
+import ColorSwatch from "../items/ColorSwatch";
+import { colorLabel } from "../items/colors";
+import { formatCents, formatPrice } from "../../utils/money";
+import { formatPercent, priceLines } from "../../utils/pricing";
+import { useDiscountRules } from "../discount/DiscountRulesContext";
+import { useCart } from "./CartContext";
+
+const MAX_QTY = 999;
+
+// Cart page: every line in the cart as a table, a total row, and the checkout form
+export default function CartComponent() {
+  const { lines, updateQuantity, removeLine, clearCart } = useCart();
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<CheckoutResponse | null>(null);
+
+  const rules = useDiscountRules();
+  // same rules/rounding as the backend, so this total is what checkout will charge
+  const priced = priceLines(lines, rules);
+
+  function handleQuantityChange(itemLineId: number, color: (typeof lines)[number]["color"], value: string) {
+    const qty = Number.parseInt(value, 10);
+    if (Number.isInteger(qty) && qty >= 1 && qty <= MAX_QTY) {
+      updateQuantity(itemLineId, color, qty);
+    }
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (lines.length === 0) return;
+    setSubmitting(true);
+    setError(null);
+
+    submitCheckout({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      lines: lines.map((l) => ({ itemLineId: l.itemLineId, quantity: l.quantity, color: l.color })),
+    })
+      .then((response) => {
+        setPlacedOrder(response.data);
+        clearCart();
+      })
+      .catch((err) => {
+        console.log(err);
+        setError(err?.response?.data?.message ?? "Could not place your order. Please try again.");
+      })
+      .finally(() => setSubmitting(false));
+  }
+
+  // after a successful submit
+  if (placedOrder) {
+    return (
+      <div className="container py-4">
+        <div className="alert alert-success" role="status">
+          <h2 className="h4">Order #{placedOrder.orderId} placed. Thank you!</h2>
+          <p className="mb-1">Subtotal: {formatPrice(placedOrder.orderSubtotal)}</p>
+          {placedOrder.totalDiscount > 0 && (
+            <p className="mb-1">Quantity discount: −{formatPrice(placedOrder.totalDiscount)}</p>
+          )}
+          <p className="mb-0 fw-semibold">Total: {formatPrice(placedOrder.grandTotal)}</p>
+        </div>
+        <Link to="/items" className="btn btn-outline-dark">Continue shopping</Link>
+      </div>
+    );
+  }
+
+  if (lines.length === 0) {
+    return (
+      <div className="container py-4">
+        <h1 className="mb-3">Cart</h1>
+        <p>Your cart is empty.</p>
+        <Link to="/items" className="btn btn-outline-dark">Browse items</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-4">
+      <h1 className="mb-3">Cart</h1>
+
+      <div className="table-responsive">
+        <table className="table align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Color</th>
+              <th scope="col" className="text-end">Price</th>
+              <th scope="col"><span className="visually-hidden">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => (
+              <tr key={`${line.itemLineId}-${line.color}`}>
+                <td>
+                  <Link to={`/items/${line.itemId}`} className="text-capitalize">{line.itemName}</Link>
+                  {line.sizeLabel && <div className="small text-muted">{line.sizeLabel}</div>}
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    className="form-control form-control-sm qty-input"
+                    min={1}
+                    max={MAX_QTY}
+                    step={1}
+                    defaultValue={line.quantity}
+                    aria-label={`Quantity of ${line.itemName}`}
+                    onChange={(e) => handleQuantityChange(line.itemLineId, line.color, e.target.value)}
+                  />
+                </td>
+                <td>
+                  <span className="d-inline-flex align-items-center gap-2">
+                    <ColorSwatch color={line.color} size={20} />
+                    {colorLabel(line.color)}
+                  </span>
+                </td>
+                <td className="text-end">
+                  {priced.lines[index].discountCents > 0 ? (
+                    <>
+                      <s className="text-muted small me-1">{formatCents(priced.lines[index].subtotalCents)}</s>
+                      {formatCents(priced.lines[index].totalCents)}
+                      <div className="small text-success">{formatPercent(priced.lines[index].percent)} quantity discount</div>
+                    </>
+                  ) : (
+                    formatCents(priced.lines[index].subtotalCents)
+                  )}
+                  <div className="small text-muted">{formatPrice(line.unitPrice)} each</div>
+                </td>
+                <td className="text-end">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger"
+                    onClick={() => removeLine(line.itemLineId, line.color)}
+                    aria-label={`Remove ${line.itemName} (${colorLabel(line.color)})`}
+                  >
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            {priced.discountCents > 0 && (
+              <>
+                <tr>
+                  <td colSpan={3}>Subtotal</td>
+                  <td className="text-end">{formatCents(priced.subtotalCents)}</td>
+                  <td />
+                </tr>
+                <tr className="text-success">
+                  <td colSpan={3}>Quantity discount</td>
+                  <td className="text-end">−{formatCents(priced.discountCents)}</td>
+                  <td />
+                </tr>
+              </>
+            )}
+            <tr className="fw-bold">
+              <td colSpan={3}>Total</td>
+              <td className="text-end">{formatCents(priced.totalCents)}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <form className="mt-4" style={{ maxWidth: 480 }} onSubmit={handleSubmit}>
+        <h2 className="h5 mb-3">Your details</h2>
+        <div className="row g-3">
+          <div className="col-sm-6">
+            <label htmlFor="firstName" className="form-label">First name</label>
+            <input id="firstName" className="form-control" required maxLength={100}
+              autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          </div>
+          <div className="col-sm-6">
+            <label htmlFor="lastName" className="form-label">Last name</label>
+            <input id="lastName" className="form-control" required maxLength={100}
+              autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          </div>
+          <div className="col-12">
+            <label htmlFor="email" className="form-label">Email</label>
+            <input id="email" type="email" className="form-control" required maxLength={255}
+              autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+        </div>
+
+        {error && <div className="alert alert-danger mt-3" role="alert">{error}</div>}
+
+        <button type="submit" className="btn btn-primary btn-lg mt-3" disabled={submitting}>
+          {submitting ? "Submitting..." : "Submit order"}
+        </button>
+      </form>
+    </div>
+  );
+}

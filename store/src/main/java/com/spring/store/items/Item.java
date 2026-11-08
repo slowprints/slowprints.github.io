@@ -1,9 +1,19 @@
 package com.spring.store.items;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 
 @Entity
 public class Item {
@@ -18,6 +28,13 @@ public class Item {
 	private String media;
 
 	private boolean custom = false;
+
+	// colors this item can be ordered in; stored in table item_color (item_id, color)
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "item_color", joinColumns = @JoinColumn(name = "item_id"))
+	@Enumerated(EnumType.STRING)
+	@Column(name = "color")
+	private Set<Color> colors = new LinkedHashSet<>();
 
 	protected Item() {
 		// required by JPA
@@ -59,6 +76,14 @@ public class Item {
 
 	public void setCustom(boolean custom) {
 		this.custom = custom;
+	}
+
+	public Set<Color> getColors() {
+		return colors;
+	}
+
+	public void setColors(Set<Color> colors) {
+		this.colors = colors;
 	}
 
 }

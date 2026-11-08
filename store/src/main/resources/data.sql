@@ -1,7 +1,16 @@
--- items (explicit ids 1,2,3 so item lines can reference them)
-INSERT INTO item (id, name, media, custom) VALUES (1, 'bookmark', NULL, false);
-INSERT INTO item (id, name, media, custom) VALUES (2, 'keychain', NULL, false);
-INSERT INTO item (id, name, media, custom) VALUES (3, 'cup holder', NULL, false);
+-- NOTE: ids are left to auto-generate (1, 2, 3... in insert order). Inserting explicit ids
+-- into H2 identity columns doesn't advance the counter, so the next row the app creates
+-- (e.g. an order from POST /checkout) would collide with id 1.
+
+-- items -> ids 1..3 (item 4 is added in the custom item demo at the bottom)
+INSERT INTO item (name, media, custom) VALUES ('bookmark', NULL, false);
+INSERT INTO item (name, media, custom) VALUES ('keychain', NULL, false);
+INSERT INTO item (name, media, custom) VALUES ('cup holder', NULL, false);
+
+-- colors each item comes in; columns: item_id, color (a Color enum name)
+INSERT INTO item_color (item_id, color) VALUES (1, 'BLACK'), (1, 'WHITE'), (1, 'BLUE'), (1, 'GREEN'), (1, 'RED');
+INSERT INTO item_color (item_id, color) VALUES (2, 'BLACK'), (2, 'WHITE'), (2, 'SILVER'), (2, 'BLUE'), (2, 'RED'), (2, 'PINK');
+INSERT INTO item_color (item_id, color) VALUES (3, 'BLACK'), (3, 'WHITE'), (3, 'GREY'), (3, 'BROWN'), (3, 'RED');
 
 -- item lines (sizes & prices); item_id is the parent item id
 -- columns: item_id, length, width, height, size, price
@@ -18,9 +27,13 @@ INSERT INTO item_line (item_id, length, width, height, size, price) VALUES (3, 8
 --   4 = cup holder size 1 (item 3)
 --   5 = cup holder size 2 (item 3)
 
--- orders
-INSERT INTO orders (id, username, email, b_processed) VALUES (1, 'keith', 'ketih+test@gmail.com', false);
-INSERT INTO orders (id, username, email, b_processed) VALUES (2, 'luffy', 'luffy+test@gmail.com', false);
+-- customers -> ids 1 = keith, 2 = luffy
+INSERT INTO customer (first_name, last_name, email) VALUES ('Keith', 'Dang', 'ketih+test@gmail.com');
+INSERT INTO customer (first_name, last_name, email) VALUES ('Monkey D.', 'Luffy', 'luffy+test@gmail.com');
+
+-- orders -> ids 1, 2; customer_id is the customer who placed it
+INSERT INTO orders (customer_id, b_processed) VALUES (1, false);
+INSERT INTO orders (customer_id, b_processed) VALUES (2, false);
 
 -- order item lines; columns: order_id, item_line_id, quantity, color
 -- order 1 (keith)
@@ -39,8 +52,10 @@ INSERT INTO order_items_line (order_id, item_line_id, quantity, color) VALUES (1
 INSERT INTO discount_rule (price, min_quantity, discount_percent, active)
   VALUES (0.5, 5, 10, true);
 
--- custom item demo: a custom item, its line (-> item_line_id 6), and a personalized order line
-INSERT INTO item (id, name, media, custom) VALUES (4, 'engraved tag', NULL, true);
+-- custom item demo: a custom item (-> item id 4), its colors, its line (-> item_line_id 6),
+-- and a personalized order line
+INSERT INTO item (name, media, custom) VALUES ('engraved tag', NULL, true);
+INSERT INTO item_color (item_id, color) VALUES (4, 'SILVER'), (4, 'BLACK');
 INSERT INTO item_line (item_id, length, width, height, size, price) VALUES (4, 4, 2, 0, 1, 5);
 INSERT INTO order_items_line (order_id, item_line_id, quantity, color, custom_text, custom_font)
   VALUES (2, 6, 1, 'SILVER', 'Luffy', 'SCRIPT');

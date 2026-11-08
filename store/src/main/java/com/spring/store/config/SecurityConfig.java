@@ -48,6 +48,11 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PUT,    "/orders/**", "/orderitemlines/**").hasRole("USER")
 				.requestMatchers(HttpMethod.DELETE, "/orders/**", "/orderitemlines/**").hasRole("USER")
 
+				// Checkout (creates customer + order + order lines in one go): USER + GUEST
+				.requestMatchers(HttpMethod.POST, "/checkout").hasAnyRole("USER", "GUEST")
+				// Customer records hold personal info: USER only
+				.requestMatchers(HttpMethod.GET, "/customers", "/customers/**").hasRole("USER")
+
 				// Discount rules: READ rules + order breakdown for USER + GUEST
 				.requestMatchers(HttpMethod.GET,    "/discountrules", "/discountrules/**",
 													"/discount/**").hasAnyRole("USER", "GUEST")

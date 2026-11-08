@@ -1,6 +1,5 @@
 package com.spring.store.order;
 
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,10 +14,8 @@ public class Order {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Integer id;
 
-	@Column(name = "username") // "user" is a reserved SQL keyword
-	private String user;
-
-	private String email;
+	// who placed the order (soft reference to Customer.customerId)
+	private int customerId;
 
 	private boolean bProcessed = false;
 
@@ -26,9 +23,8 @@ public class Order {
 		// required by JPA
 	}
 
-	public Order(String user, String email, boolean bProcessed) {
-		this.user = user;
-		this.email = email;
+	public Order(int customerId, boolean bProcessed) {
+		this.customerId = customerId;
 		this.bProcessed = bProcessed;
 	}
 
@@ -40,20 +36,12 @@ public class Order {
 		this.id = id;
 	}
 
-	public String getUser() {
-		return user;
+	public int getCustomerId() {
+		return customerId;
 	}
 
-	public void setUser(String user) {
-		this.user = user;
-	}
-
-	public String getEmail() {
-		return email;
-	}
-
-	public void setEmail(String email) {
-		this.email = email;
+	public void setCustomerId(int customerId) {
+		this.customerId = customerId;
 	}
 
 	public boolean isBProcessed() {
