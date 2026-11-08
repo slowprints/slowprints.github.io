@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Claude Code local (per-machine) settings
+.claude/settings.local.json
+
+# Environment files
+.env
+.env.local
+
+# IDE
+.idea/
+.vscode/

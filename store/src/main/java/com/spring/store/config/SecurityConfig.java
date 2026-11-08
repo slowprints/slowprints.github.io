@@ -1,0 +1,106 @@
+package com.spring.store.config;
+
+import java.util.List;
+
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+
+@Configuration
+public class SecurityConfig {
+
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity  http) throws Exception {
+		return http
+			// disabled so API clients can POST/PUT/DELETE without a CSRF token
+			.csrf(csrf -> csrf.disable())
+			// let the React front end (store-front) call this API; uses corsConfigurationSource() below
+			.cors(Customizer.withDefaults())
+			// the H2 console renders inside frames from this same site
+			.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
+			.authorizeHttpRequests(auth -> auth
+				// H2 database console (dev only): logged-in USER only
+				.requestMatchers("/h2-console/**").hasRole("USER")
+				// Items & ItemLines: READ for USER + GUEST
+				.requestMatchers(HttpMethod.GET, "/item", "/item/**",
+												 "/itemline", "/itemline/**").hasAnyRole("USER", "GUEST")
+				// Items & ItemLines: WRITE for USER only
+				.requestMatchers(HttpMethod.POST,   "/item", "/itemline").hasRole("USER")
+				.requestMatchers(HttpMethod.PUT,    "/item/**", "/itemline/**").hasRole("USER")
+				.requestMatchers(HttpMethod.DELETE, "/item/**", "/itemline/**").hasRole("USER")
+
+				// Orders & OrderItemLines: GUEST may READ and CREATE
+				.requestMatchers(HttpMethod.GET,  "/orders", "/orders/**",
+												  "/orderitemlines", "/orderitemlines/**").hasAnyRole("USER", "GUEST")
+				.requestMatchers(HttpMethod.POST, "/orders", "/orderitemlines").hasAnyRole("USER", "GUEST")
+				// Orders & OrderItemLines: UPDATE/DELETE for USER only
+				.requestMatchers(HttpMethod.PUT,    "/orders/**", "/orderitemlines/**").hasRole("USER")
+				.requestMatchers(HttpMethod.DELETE, "/orders/**", "/orderitemlines/**").hasRole("USER")
+
+				// Discount rules: READ rules + order breakdown for USER + GUEST
+				.requestMatchers(HttpMethod.GET,    "/discountrules", "/discountrules/**",
+													"/discount/**").hasAnyRole("USER", "GUEST")
+				// Discount rules: manage (business config) is USER only
+				.requestMatchers(HttpMethod.POST,   "/discountrules").hasRole("USER")
+				.requestMatchers(HttpMethod.PUT,    "/discountrules/**").hasRole("USER")
+				.requestMatchers(HttpMethod.DELETE, "/discountrules/**").hasRole("USER")
+
+				// everything else (web pages: /helloworld, /guest, etc.) just needs login
+				.anyRequest().authenticated())
+			.formLogin(form -> form
+				// custom login page (with the "Continue as guest" button)
+				.loginPage("/login")
+				.permitAll()
+				// redirect based on role: guests -> /guest, everyone else -> /helloworld
+				.successHandler(roleBasedSuccessHandler()))
+			// HTTP Basic so API clients (Postman, curl) can authenticate with a header
+			.httpBasic(Customizer.withDefaults())
+			.build();
+	}
+
+	// origins allowed to call the API from a browser (Vite dev server for store-front)
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
+		CorsConfiguration config = new CorsConfiguration();
+		config.setAllowedOrigins(List.of("http://localhost:5173"));
+		config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+		config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", config);
+		return source;
+	}
+
+	// "hello"/"world" is a normal user; "guest"/"guest" lets people in without a real account
+	@Bean
+	public UserDetailsService userDetailsService() {
+		UserDetails user = User.withUsername("hello")
+			.password("{noop}world")
+			.roles("USER")
+			.build();
+		UserDetails guest = User.withUsername("guest")
+			.password("{noop}guest")
+			.roles("GUEST")
+			.build();
+		return new InMemoryUserDetailsManager(user, guest);
+	}
+
+	private AuthenticationSuccessHandler roleBasedSuccessHandler() {
+		return (request, response, authentication) -> {
+			boolean isGuest = authentication.getAuthorities().stream()
+				.anyMatch(a -> a.getAuthority().equals("ROLE_GUEST"));
+			response.sendRedirect(isGuest ? "/guest" : "/helloworld");
+		};
+	}
+
+}

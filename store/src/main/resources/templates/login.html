@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8"/>
+	<title>Sign in</title>
+</head>
+<body>
+	<h2>Sign in</h2>
+
+	<p th:if="${param.error}" style="color:red">Invalid username or password</p>
+	<p th:if="${param.logout}" style="color:green">You have been logged out</p>
+
+	<!-- Normal login -->
+	<form th:action="@{/login}" method="post">
+		<div>
+			<label>Username: <input type="text" name="username"/></label>
+		</div>
+		<div>
+			<label>Password: <input type="password" name="password"/></label>
+		</div>
+		<button type="submit">Sign in</button>
+	</form>
+
+	<!-- Guest login: submits hidden guest credentials, no typing needed -->
+	<form th:action="@{/login}" method="post">
+		<input type="hidden" name="username" value="guest"/>
+		<input type="hidden" name="password" value="guest"/>
+		<button type="submit">Continue as guest</button>
+	</form>
+</body>
+</html>
