@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -30,6 +31,9 @@ public class SecurityConfig {
 			// the H2 console renders inside frames from this same site
 			.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
 			.authorizeHttpRequests(auth -> auth
+				// Spring's error response (e.g. the 401 for a wrong password). Must be open: otherwise a
+				// failed login is forwarded here, redirected to /login, fails again... in a loop.
+				.requestMatchers("/error").permitAll()
 				// H2 database console (dev only): logged-in USER only
 				.requestMatchers("/h2-console/**").hasRole("USER")
 				// Items & ItemLines: READ for USER + GUEST
@@ -52,6 +56,13 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/checkout").hasAnyRole("USER", "GUEST")
 				// Customer records hold personal info: USER only
 				.requestMatchers(HttpMethod.GET, "/customers", "/customers/**").hasRole("USER")
+
+				// Admin pages (order list with customer emails + totals): USER only
+				.requestMatchers("/admin/**").hasRole("USER")
+				// Customers look up their own order with email + order number: USER + GUEST
+				.requestMatchers(HttpMethod.POST, "/orders/lookup").hasAnyRole("USER", "GUEST")
+				// Front-end login check: who am I, which roles do I have
+				.requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
 
 				// Discount rules: READ rules + order breakdown for USER + GUEST
 				.requestMatchers(HttpMethod.GET,    "/discountrules", "/discountrules/**",
@@ -76,9 +87,10 @@ public class SecurityConfig {
 
 	// origins allowed to call the API from a browser (Vite dev server for store-front)
 	@Bean
-	public CorsConfigurationSource corsConfigurationSource() {
+	public CorsConfigurationSource corsConfigurationSource(
+			@Value("${app.cors.allowed-origins:http://localhost:5173}") List<String> allowedOrigins) {
 		CorsConfiguration config = new CorsConfiguration();
-		config.setAllowedOrigins(List.of("http://localhost:5173"));
+		config.setAllowedOrigins(allowedOrigins);
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

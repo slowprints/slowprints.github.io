@@ -1,0 +1,56 @@
+import { apiClient } from "./ApiClient";
+import type { Color } from "../components/items/types";
+
+/* ---------- Types (mirror com.spring.store.orderview) ---------- */
+
+export type OrderDetailsLine = {
+  orderItemsLineId: number;
+  itemLineId: number;
+  itemId: number | null;
+  itemName: string;
+  size: number | null;
+  multipleSizes: boolean; // show "Size N" only when the item comes in several sizes
+  quantity: number;
+  color: Color | null;
+  customText: string | null;
+  customFont: string | null;
+  unitPrice: number;
+  lineSubtotal: number;
+  discountPercent: number;
+  discountAmount: number;
+  lineTotal: number;
+};
+
+export type OrderDetails = {
+  orderId: number;
+  processed: boolean;
+  customer: { firstName: string | null; lastName: string | null; email: string | null };
+  streetAddress: string | null; // delivery address (null for orders placed before addresses existed)
+  lines: OrderDetailsLine[];
+  orderSubtotal: number;
+  totalDiscount: number;
+  grandTotal: number;
+};
+
+export type OrderSummary = {
+  orderId: number;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  processed: boolean;
+  lineCount: number;
+  grandTotal: number; // after quantity discounts
+};
+
+/* ---------- Customer ---------- */
+
+// email + order number -> that order (404 if they don't match)
+export const lookupOrder = (email: string, orderId: number) =>
+  apiClient.post<OrderDetails>("/orders/lookup", { email, orderId });
+
+/* ---------- Admin (requires the admin login) ---------- */
+
+export const retrieveAdminOrders = () => apiClient.get<OrderSummary[]>("/admin/orders");
+
+export const retrieveAdminOrder = (orderId: number) =>
+  apiClient.get<OrderDetails>(`/admin/orders/${orderId}`);

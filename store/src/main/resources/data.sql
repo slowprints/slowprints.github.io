@@ -31,9 +31,9 @@ INSERT INTO item_line (item_id, length, width, height, size, price) VALUES (3, 8
 INSERT INTO customer (first_name, last_name, email) VALUES ('Keith', 'Dang', 'ketih+test@gmail.com');
 INSERT INTO customer (first_name, last_name, email) VALUES ('Monkey D.', 'Luffy', 'luffy+test@gmail.com');
 
--- orders -> ids 1, 2; customer_id is the customer who placed it
-INSERT INTO orders (customer_id, b_processed) VALUES (1, false);
-INSERT INTO orders (customer_id, b_processed) VALUES (2, false);
+-- orders -> ids 1, 2; customer_id is the customer who placed it, street_address is where it's delivered
+INSERT INTO orders (customer_id, street_address, b_processed) VALUES (1, '123 Maple St, Toronto, ON M5V 2T6', false);
+INSERT INTO orders (customer_id, street_address, b_processed) VALUES (2, '1 Thousand Sunny Way, Vancouver, BC V6B 1A1', false);
 
 -- order item lines; columns: order_id, item_line_id, quantity, color
 -- order 1 (keith)

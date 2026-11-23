@@ -46,7 +46,7 @@ public class DiscountService {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order " + orderId + " not found");
 		}
 
-		List<OrderItemsLine> lines = orderItemsLineRepository.findByOrderId(orderId);
+		List<OrderItemsLine> lines = orderItemsLineRepository.findByOrderIdOrderByIdAsc(orderId);
 
 		// bulk-resolve unit prices in one query (no N+1)
 		Set<Integer> itemLineIds = lines.stream()

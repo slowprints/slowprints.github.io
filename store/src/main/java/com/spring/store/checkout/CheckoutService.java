@@ -7,12 +7,15 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.spring.store.discount.DiscountService;
+import com.spring.store.email.EmailSettings;
+import com.spring.store.email.OrderPlacedEvent;
 import com.spring.store.discount.OrderDiscountBreakdown;
 import com.spring.store.itemline.ItemLine;
 import com.spring.store.itemline.ItemLineRepository;
@@ -31,6 +34,7 @@ public class CheckoutService {
 	private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 	private static final int MAX_NAME = 100;
 	private static final int MAX_EMAIL = 255;
+	private static final int MAX_ADDRESS = 255;
 	private static final int MAX_QUANTITY = 999;
 
 	private final CustomerRepository customerRepository;
@@ -39,16 +43,21 @@ public class CheckoutService {
 	private final ItemLineRepository itemLineRepository;
 	private final ItemRepository itemRepository;
 	private final DiscountService discountService;
+	private final ApplicationEventPublisher events;
+	private final EmailSettings emailSettings;
 
 	public CheckoutService(CustomerRepository customerRepository, OrderRepository orderRepository,
 			OrderItemsLineRepository orderItemsLineRepository, ItemLineRepository itemLineRepository,
-			ItemRepository itemRepository, DiscountService discountService) {
+			ItemRepository itemRepository, DiscountService discountService,
+			ApplicationEventPublisher events, EmailSettings emailSettings) {
 		this.customerRepository = customerRepository;
 		this.orderRepository = orderRepository;
 		this.orderItemsLineRepository = orderItemsLineRepository;
 		this.itemLineRepository = itemLineRepository;
 		this.itemRepository = itemRepository;
 		this.discountService = discountService;
+		this.events = events;
+		this.emailSettings = emailSettings;
 	}
 
 	// customer + order + order lines are saved together: if anything fails, nothing is saved
@@ -56,6 +65,7 @@ public class CheckoutService {
 	public CheckoutResponse checkout(CheckoutRequest request) {
 		String firstName = requireText(request.firstName(), "First name", MAX_NAME);
 		String lastName = requireText(request.lastName(), "Last name", MAX_NAME);
+		String streetAddress = requireText(request.streetAddress(), "Street address", MAX_ADDRESS);
 		String email = requireText(request.email(), "Email", MAX_EMAIL);
 		if (!EMAIL.matcher(email).matches()) {
 			throw badRequest("Email is not valid");
@@ -73,16 +83,19 @@ public class CheckoutService {
 		customer.setLastName(lastName);
 		customer = customerRepository.save(customer);
 
-		Order order = orderRepository.save(new Order(customer.getCustomerId(), false));
+		Order order = orderRepository.save(new Order(customer.getCustomerId(), streetAddress, false));
 
 		for (CheckoutRequest.Line line : lines) {
 			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), line.itemLineId(),
 				line.quantity(), line.color(), null, null));
 		}
 
+		// the confirmation email goes out only after this transaction commits (see OrderConfirmationListener)
+		events.publishEvent(new OrderPlacedEvent(order.getId()));
+
 		OrderDiscountBreakdown totals = discountService.calculate(order.getId());
 		return new CheckoutResponse(order.getId(), customer.getCustomerId(),
-			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal());
+			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal(), emailSettings.enabled());
 	}
 
 	// every line must reference a real item line, a sane quantity, and a color that item comes in

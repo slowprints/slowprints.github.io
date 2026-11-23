@@ -7,6 +7,7 @@ import type { Color } from "../components/items/types";
 export type CheckoutRequest = {
   firstName: string;
   lastName: string;
+  streetAddress: string; // delivery address
   email: string;
   lines: { itemLineId: number; quantity: number; color: Color }[];
 };
@@ -18,6 +19,7 @@ export type CheckoutResponse = {
   orderSubtotal: number;
   totalDiscount: number;
   grandTotal: number;
+  confirmationEmail: boolean; // true when a confirmation email will be sent
 };
 
 // creates (or reuses, by email) the customer, then the order and its order item lines

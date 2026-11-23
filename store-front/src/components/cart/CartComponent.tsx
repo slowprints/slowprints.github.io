@@ -16,6 +16,7 @@ export default function CartComponent() {
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export default function CartComponent() {
     submitCheckout({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
+      streetAddress: streetAddress.trim(),
       email: email.trim(),
       lines: lines.map((l) => ({ itemLineId: l.itemLineId, quantity: l.quantity, color: l.color })),
     })
@@ -66,6 +68,15 @@ export default function CartComponent() {
             <p className="mb-1">Quantity discount: −{formatPrice(placedOrder.totalDiscount)}</p>
           )}
           <p className="mb-0 fw-semibold">Total: {formatPrice(placedOrder.grandTotal)}</p>
+          {placedOrder.confirmationEmail && (
+            <p className="mb-0 mt-3">
+              A confirmation email is on its way to <strong>{email.trim()}</strong>. If you don't see it in a few
+              minutes, check your spam folder.
+            </p>
+          )}
+          <p className="mb-0 mt-2 small">
+            Keep your order number: you can look up this order any time from <Link to="/login" className="alert-link">Log in</Link>.
+          </p>
         </div>
         <Link to="/items" className="btn btn-outline-dark">Continue shopping</Link>
       </div>
@@ -183,6 +194,13 @@ export default function CartComponent() {
             <label htmlFor="lastName" className="form-label">Last name</label>
             <input id="lastName" className="form-control" required maxLength={100}
               autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          </div>
+          <div className="col-12">
+            <label htmlFor="streetAddress" className="form-label">Street address</label>
+            <input id="streetAddress" className="form-control" required maxLength={255}
+              autoComplete="street-address" placeholder="e.g. 123 Maple St, Unit 4, Toronto, ON M5V 2T6"
+              value={streetAddress} onChange={(e) => setStreetAddress(e.target.value)} />
+            <div className="form-text">Where your order will be delivered.</div>
           </div>
           <div className="col-12">
             <label htmlFor="email" className="form-label">Email</label>

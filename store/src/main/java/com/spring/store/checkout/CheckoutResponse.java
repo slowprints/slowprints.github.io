@@ -8,5 +8,7 @@ public record CheckoutResponse(
 		int customerId,
 		BigDecimal orderSubtotal,
 		BigDecimal totalDiscount,
-		BigDecimal grandTotal) {
+		BigDecimal grandTotal,
+		// true when a confirmation email will be sent (false while email is switched off)
+		boolean confirmationEmail) {
 }

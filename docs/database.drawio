@@ -68,7 +68,7 @@
           <mxGeometry y="186" width="260" height="26" as="geometry" />
         </mxCell>
         <mxCell id="orders" value="orders" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
-          <mxGeometry x="1100" y="40" width="260" height="108" as="geometry" />
+          <mxGeometry x="1100" y="40" width="260" height="134" as="geometry" />
         </mxCell>
         <mxCell id="ord_id" value="PK  id : INTEGER" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=5;" vertex="1" parent="orders">
           <mxGeometry y="30" width="260" height="26" as="geometry" />
@@ -76,8 +76,8 @@
         <mxCell id="ord_user_id" value="FK  customer_id : INTEGER" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=2;" vertex="1" parent="orders">
           <mxGeometry y="56" width="260" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="ord_processed" value="b_processed : BOOLEAN" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=0;" vertex="1" parent="orders">
-          <mxGeometry y="82" width="260" height="26" as="geometry" />
+        <mxCell id="ord_address" value="street_address : VARCHAR(255)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=0;" vertex="1" parent="orders"><mxGeometry y="82" width="260" height="26" as="geometry" /></mxCell><mxCell id="ord_processed" value="b_processed : BOOLEAN" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;fontStyle=0;" vertex="1" parent="orders">
+          <mxGeometry y="108" width="260" height="26" as="geometry" />
         </mxCell>
         <mxCell id="customer" value="customer" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;fillColor=#e1d5e7;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
           <mxGeometry x="1440" y="40" width="260" height="134" as="geometry" />

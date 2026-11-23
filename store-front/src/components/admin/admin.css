@@ -1,0 +1,18 @@
+.admin-orders .order-row {
+  cursor: pointer;
+}
+
+.admin-orders .order-toggle {
+  font-weight: 600;
+}
+
+.admin-orders .chevron {
+  display: inline-block;
+  width: 1.1em;
+}
+
+/* the expanded order's item lines sit in a lightly shaded, indented panel */
+.admin-orders .order-lines-row > td {
+  background: var(--bs-tertiary-bg);
+  padding: 0.75rem 1rem 1rem 2rem;
+}

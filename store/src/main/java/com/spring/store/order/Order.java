@@ -17,14 +17,18 @@ public class Order {
 	// who placed the order (soft reference to Customer.customerId)
 	private int customerId;
 
+	// where this order is delivered (kept per order, so past orders keep the address they shipped to)
+	private String streetAddress;
+
 	private boolean bProcessed = false;
 
 	protected Order() {
 		// required by JPA
 	}
 
-	public Order(int customerId, boolean bProcessed) {
+	public Order(int customerId, String streetAddress, boolean bProcessed) {
 		this.customerId = customerId;
+		this.streetAddress = streetAddress;
 		this.bProcessed = bProcessed;
 	}
 
@@ -42,6 +46,14 @@ public class Order {
 
 	public void setCustomerId(int customerId) {
 		this.customerId = customerId;
+	}
+
+	public String getStreetAddress() {
+		return streetAddress;
+	}
+
+	public void setStreetAddress(String streetAddress) {
+		this.streetAddress = streetAddress;
 	}
 
 	public boolean isBProcessed() {

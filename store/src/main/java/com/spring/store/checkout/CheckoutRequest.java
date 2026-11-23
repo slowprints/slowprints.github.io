@@ -8,6 +8,7 @@ import com.spring.store.items.Color;
 public record CheckoutRequest(
 		String firstName,
 		String lastName,
+		String streetAddress,
 		String email,
 		List<Line> lines) {
 

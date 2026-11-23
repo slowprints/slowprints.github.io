@@ -59,6 +59,11 @@
 			<artifactId>h2</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- sends order confirmation emails over SMTP (works with SendGrid, Resend, Postmark, Brevo, SES...) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!-- Spring Boot 4 moved the H2 web console into its own module -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -88,6 +93,13 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- in-memory SMTP server so tests can check the confirmation email without sending real mail -->
+		<dependency>
+			<groupId>com.icegreen</groupId>
+			<artifactId>greenmail-junit5</artifactId>
+			<version>2.1.14</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
