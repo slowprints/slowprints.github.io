@@ -12,6 +12,15 @@ INSERT INTO item_color (item_id, color) VALUES (1, 'BLACK'), (1, 'WHITE'), (1, '
 INSERT INTO item_color (item_id, color) VALUES (2, 'BLACK'), (2, 'WHITE'), (2, 'SILVER'), (2, 'BLUE'), (2, 'RED'), (2, 'PINK');
 INSERT INTO item_color (item_id, color) VALUES (3, 'BLACK'), (3, 'WHITE'), (3, 'GREY'), (3, 'BROWN'), (3, 'RED');
 
+-- item photos; files live in store-front/public/photos (served at /photos/...)
+-- columns: item_id, url, sort_order (0 = main photo on the item card), alt_text
+INSERT INTO item_photo (item_id, url, sort_order, alt_text) VALUES
+  (1, '/photos/bookmark.jpg', 0, 'Black and white bookmark with a honeycomb maze pattern'),
+  (2, '/photos/keychain.jpg', 0, 'Watermelon keychains hanging on a market display rack'),
+  (3, '/photos/cup%20holder.jpg', 0, 'Light blue honeycomb cup holder carrying a bubble tea, with brown strap clips');
+-- not linked to an item yet (add these once the items exist):
+--   /photos/charms.jpg, /photos/coaster.jpg, /photos/roller.jpg
+
 -- item lines (sizes & prices); item_id is the parent item id
 -- columns: item_id, length, width, height, size, price
 INSERT INTO item_line (item_id, length, width, height, size, price) VALUES (1, 12,  4,   0, 0, 1);

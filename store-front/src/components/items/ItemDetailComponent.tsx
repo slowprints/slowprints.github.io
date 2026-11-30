@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { retrieveItem, retrieveItemLines } from "../../api/ItemApiService";
+import { retrieveItem, retrieveItemLines, retrieveItemPhotos } from "../../api/ItemApiService";
 import { useCart } from "../cart/CartContext";
 import ColorSwatch from "./ColorSwatch";
+import ItemGallery from "./ItemGallery";
 import { colorLabel, sortColors } from "./colors";
 import { formatCents, formatPrice, toCents } from "../../utils/money";
 import { formatPercent, priceLines, quantityByPrice, rulesForPrice } from "../../utils/pricing";
 import { useDiscountRules } from "../discount/DiscountRulesContext";
-import type { Color, Item, ItemLine } from "./types";
+import type { Color, Item, ItemLine, ItemPhoto } from "./types";
 
 const MIN_QTY = 1;
 const MAX_QTY = 999;
@@ -23,6 +24,7 @@ export default function ItemDetailComponent() {
 
   const [item, setItem] = useState<Item | null>(null);
   const [lines, setLines] = useState<ItemLine[]>([]);
+  const [photos, setPhotos] = useState<ItemPhoto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,8 +41,8 @@ export default function ItemDetailComponent() {
     setQuantityInput("1");
     setAddedMessage(null);
 
-    Promise.all([retrieveItem(Number(id)), retrieveItemLines(Number(id))])
-      .then(([itemResponse, linesResponse]) => {
+    Promise.all([retrieveItem(Number(id)), retrieveItemLines(Number(id)), retrieveItemPhotos(Number(id))])
+      .then(([itemResponse, linesResponse, photosResponse]) => {
         if (!itemResponse.data) {
           setError(`Item ${id} not found.`);
           return;
@@ -48,6 +50,7 @@ export default function ItemDetailComponent() {
         const sorted = [...linesResponse.data].sort((a, b) => a.size - b.size);
         setItem(itemResponse.data);
         setLines(sorted);
+        setPhotos(photosResponse.data);
         // defaults: first size, quantity 1 (set above), first color -> "Add to cart" works right away
         setSelectedLineId(sorted[0]?.itemLineId ?? null);
         setColor(sortColors(itemResponse.data.colors)[0] ?? null);
@@ -104,7 +107,12 @@ export default function ItemDetailComponent() {
       {!loading && error && <div className="alert alert-danger">{error}</div>}
 
       {!loading && !error && item && (
-        <div className="item-detail">
+        <div className="row g-4">
+          {/* photos on the left (on top on phones), choices on the right */}
+          <div className="col-md-5">
+            <ItemGallery key={item.id} photos={photos} itemName={item.name} />
+          </div>
+        <div className="col-md-7 item-detail">
           <h1 className="text-capitalize mb-3">{item.name}</h1>
 
           {lines.length === 0 ? (
@@ -219,6 +227,7 @@ export default function ItemDetailComponent() {
               )}
             </>
           )}
+        </div>
         </div>
       )}
     </div>

@@ -34,7 +34,17 @@ export type ItemLine = {
   price: number;
 };
 
+// mirrors com.spring.store.itemphoto.ItemPhoto
+export type ItemPhoto = {
+  id: number;
+  itemId: number;
+  url: string; // e.g. /photos/bookmark.jpg (served from store-front/public)
+  sortOrder: number; // lowest first; the first photo is the main one
+  altText: string | null;
+};
+
 export type ItemCardProps = {
   item: Item;
   lines: ItemLine[]; // this item's sizes, used to show its price
+  photo: ItemPhoto | null; // main photo, if the item has any
 };

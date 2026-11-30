@@ -36,13 +36,14 @@ public class SecurityConfig {
 				.requestMatchers("/error").permitAll()
 				// H2 database console (dev only): logged-in USER only
 				.requestMatchers("/h2-console/**").hasRole("USER")
-				// Items & ItemLines: READ for USER + GUEST
+				// Items, ItemLines & ItemPhotos: READ for USER + GUEST
 				.requestMatchers(HttpMethod.GET, "/item", "/item/**",
-												 "/itemline", "/itemline/**").hasAnyRole("USER", "GUEST")
-				// Items & ItemLines: WRITE for USER only
-				.requestMatchers(HttpMethod.POST,   "/item", "/itemline").hasRole("USER")
-				.requestMatchers(HttpMethod.PUT,    "/item/**", "/itemline/**").hasRole("USER")
-				.requestMatchers(HttpMethod.DELETE, "/item/**", "/itemline/**").hasRole("USER")
+												 "/itemline", "/itemline/**",
+												 "/itemphoto", "/itemphoto/**").hasAnyRole("USER", "GUEST")
+				// Items, ItemLines & ItemPhotos: WRITE for USER only
+				.requestMatchers(HttpMethod.POST,   "/item", "/itemline", "/itemphoto").hasRole("USER")
+				.requestMatchers(HttpMethod.PUT,    "/item/**", "/itemline/**", "/itemphoto/**").hasRole("USER")
+				.requestMatchers(HttpMethod.DELETE, "/item/**", "/itemline/**", "/itemphoto/**").hasRole("USER")
 
 				// Orders & OrderItemLines: GUEST may READ and CREATE
 				.requestMatchers(HttpMethod.GET,  "/orders", "/orders/**",
