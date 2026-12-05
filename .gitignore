@@ -4,10 +4,15 @@
 # Claude Code local (per-machine) settings
 .claude/settings.local.json
 
-# Environment files
+# Environment files (Neon connection strings land in .env.local - never commit them)
 .env
 .env.local
+.env.*.local
+
+# npm packages (e.g. @neon/config for neon.ts at the repo root)
+node_modules/
 
 # IDE
 .idea/
 .vscode/
+.neon

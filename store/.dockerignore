@@ -1,0 +1,10 @@
+# keep the Docker build small and never copy local secrets into the image
+target/
+.env
+.env.*
+*.log
+.settings/
+.classpath
+.project
+.idea/
+.vscode/

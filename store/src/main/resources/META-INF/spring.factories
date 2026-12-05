@@ -1,0 +1,3 @@
+# runs at startup, before the database connects: switches to Neon Postgres when DATABASE_URL is available
+org.springframework.boot.EnvironmentPostProcessor=\
+com.spring.store.config.NeonDatabaseEnvironmentPostProcessor

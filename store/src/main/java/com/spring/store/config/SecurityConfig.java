@@ -99,11 +99,15 @@ public class SecurityConfig {
 		return source;
 	}
 
-	// "hello"/"world" is a normal user; "guest"/"guest" lets people in without a real account
+	// the admin (USER role) comes from ADMIN_USERNAME / ADMIN_PASSWORD (see AdminCredentials);
+	// "guest"/"guest" is the public read-only login the front end browses with
 	@Bean
-	public UserDetailsService userDetailsService() {
-		UserDetails user = User.withUsername("hello")
-			.password("{noop}world")
+	public UserDetailsService userDetailsService(
+			@Value("${app.admin.username}") String adminUsername,
+			@Value("${app.admin.password:}") String adminPassword,
+			@Value("${spring.datasource.url:}") String datasourceUrl) {
+		UserDetails user = User.withUsername(adminUsername)
+			.password(AdminCredentials.encodedPassword(adminPassword, datasourceUrl))
 			.roles("USER")
 			.build();
 		UserDetails guest = User.withUsername("guest")
