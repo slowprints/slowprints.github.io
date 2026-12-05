@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ItemPhoto } from "./types";
+import { siteUrl } from "../../utils/siteUrl";
 
 type ItemGalleryProps = {
   photos: ItemPhoto[]; // in display order
@@ -19,7 +20,7 @@ export default function ItemGallery({ photos, itemName }: ItemGalleryProps) {
 
   return (
     <div className="item-gallery">
-      <img src={selected.url} alt={selected.altText ?? itemName} className="item-gallery-main" />
+      <img src={siteUrl(selected.url)} alt={selected.altText ?? itemName} className="item-gallery-main" />
       {photos.length > 1 && (
         <div className="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Photos">
           {photos.map((photo, i) => (
@@ -31,7 +32,7 @@ export default function ItemGallery({ photos, itemName }: ItemGalleryProps) {
               aria-pressed={i === index}
               onClick={() => setSelectedIndex(i)}
             >
-              <img src={photo.url} alt="" loading="lazy" />
+              <img src={siteUrl(photo.url)} alt="" loading="lazy" />
             </button>
           ))}
         </div>

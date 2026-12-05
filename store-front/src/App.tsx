@@ -10,6 +10,7 @@ import DiscountRulesProvider from "./components/discount/DiscountRulesContext";
 import ItemsComponent from "./components/items/ItemsComponent";
 import ItemDetailComponent from "./components/items/ItemDetailComponent";
 import MyOrderComponent from "./components/orders/MyOrderComponent";
+import { routerBasename } from "./utils/siteUrl";
 
 // admin-only pages: anyone else is sent to the login page
 // (the backend also rejects non-admin requests, so this is for convenience, not security)
@@ -23,7 +24,7 @@ export default function App() {
     <AuthProvider>
       <DiscountRulesProvider>
         <CartProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={routerBasename}>
             <HeaderComponent />
             <Routes>
               <Route path="/" element={<Navigate to="/items" replace />} />

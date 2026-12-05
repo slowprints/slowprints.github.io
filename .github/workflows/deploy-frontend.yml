@@ -1,0 +1,76 @@
+# Builds the React front end (store-front/) and publishes it to GitHub Pages:
+#   https://slowprints.github.io/ once the repo is slowprints/slowprints.github.io
+#   (https://slowkeith.github.io/slowprints/ while it is still slowkeith/slowprints)
+# Runs on every push to main that touches store-front/ (or this file), and on demand from the Actions tab.
+# One-time setup: repo Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Deploy front end to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "store-front/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time; a newer push replaces a queued one
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: store-front
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: store-front/package-lock.json
+
+      - run: npm ci
+
+      # Where GitHub Pages serves the site:
+      #   repo named <owner>.github.io (e.g. slowprints/slowprints.github.io) -> https://slowprints.github.io/
+      #   any other repo (e.g. slowkeith/slowprints)                          -> https://slowkeith.github.io/slowprints/
+      - name: Work out the site's base path
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          if [[ "$repo" == *.github.io ]]; then base="/"; else base="/$repo/"; fi
+          echo "VITE_BASE_PATH=$base" >> "$GITHUB_ENV"
+          echo "Site base path: $base"
+
+      - name: Build
+        env:
+          # the Spring Boot API on Render (public address, not a secret)
+          VITE_API_URL: https://slowprints.onrender.com
+        run: npm run build
+
+      # GitHub Pages serves 404.html for unknown paths. Making it the app itself means refreshing or
+      # opening a link like /slowprints/items/2 loads the store instead of GitHub's "404" page.
+      - name: Single-page app fallback
+        run: cp dist/index.html dist/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: store-front/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

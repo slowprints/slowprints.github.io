@@ -11,6 +11,14 @@ export default function ItemsComponent() {
   const [mainPhotoByItem, setMainPhotoByItem] = useState<Map<number, ItemPhoto>>(new Map());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false); // still loading after a few seconds
+
+  // the free backend host sleeps when idle; after 4s, explain the wait instead of a bare "Loading..."
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     // one request each for items, every size/price, and every photo; grouped by item
@@ -31,12 +39,26 @@ export default function ItemsComponent() {
       })
       .catch((err) => {
         console.log(err);
-        setError("Could not load items. Is the backend running on port 8080?");
+        setError("Could not load items. Please refresh the page in a minute.");
       })
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="container py-4">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="container py-4" role="status">
+        <div className="d-flex align-items-center gap-2">
+          <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+          <span>Loading items...</span>
+        </div>
+        {slow && (
+          <p className="text-muted mt-2 mb-0">
+            Waking up the store server. The first visit after a quiet period can take up to a minute.
+          </p>
+        )}
+      </div>
+    );
+  }
   if (error) return <div className="container py-4"><div className="alert alert-danger">{error}</div></div>;
 
   return (

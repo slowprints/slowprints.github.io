@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatPriceRange } from "../../utils/money";
+import { siteUrl } from "../../utils/siteUrl";
 import { formatPercent, rulesForPrice } from "../../utils/pricing";
 import { useDiscountRules } from "../discount/DiscountRulesContext";
 import type { ItemCardProps } from "./types";
@@ -21,7 +22,7 @@ export default function ItemCard({ item, lines, photo }: ItemCardProps) {
     <Link to={`/items/${item.id}`} className="item-card card h-100 text-decoration-none overflow-hidden">
       {photo ? (
         <img
-          src={photo.url}
+          src={siteUrl(photo.url)}
           alt={photo.altText ?? item.name}
           className="item-card-photo"
           loading="lazy" // only download photos as they scroll into view
