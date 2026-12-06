@@ -2,9 +2,6 @@ package com.spring.store.email;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -12,8 +9,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.spring.store.orderview.OrderDetails;
 import com.spring.store.orderview.OrderViewService;
-
-import jakarta.mail.internet.MimeMessage;
 
 // Sends the order confirmation email.
 //   AFTER_COMMIT: only once the order is really saved (a failed checkout never emails)
@@ -26,13 +21,13 @@ public class OrderConfirmationListener {
 
 	private final OrderViewService orderViewService;
 	private final EmailSettings settings;
-	private final ObjectProvider<JavaMailSender> mailSender;
+	private final EmailTransport transport;
 
 	public OrderConfirmationListener(OrderViewService orderViewService, EmailSettings settings,
-			ObjectProvider<JavaMailSender> mailSender) {
+			EmailTransport transport) {
 		this.orderViewService = orderViewService;
 		this.settings = settings;
-		this.mailSender = mailSender;
+		this.transport = transport;
 	}
 
 	@Async
@@ -46,24 +41,17 @@ public class OrderConfirmationListener {
 			}
 			OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings);
 
-			JavaMailSender sender = mailSender.getIfAvailable();
-			if (!settings.enabled() || sender == null) {
+			if (!settings.enabled()) {
 				log.info("Email sending is off (app.mail.enabled=false). Order #{} confirmation would go to {}:\n{}",
 					event.orderId(), email.to(), email.text());
 				return;
 			}
 
-			MimeMessage message = sender.createMimeMessage();
-			MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-			helper.setFrom(settings.from(), settings.fromName());
-			helper.setReplyTo(settings.replyTo());
-			helper.setTo(email.to());
-			helper.setSubject(email.subject());
-			helper.setText(email.text(), email.html()); // plain text + HTML versions
-			sender.send(message);
-			log.info("Order #{} confirmation sent to {}", event.orderId(), email.to());
+			transport.send(email);
+			log.info("Order #{} confirmation sent to {} via {}", event.orderId(), email.to(), transport.description());
 		} catch (Exception e) {
-			log.error("Order #{} confirmation email failed: {}", event.orderId(), e.getMessage(), e);
+			log.error("Order #{} confirmation email failed ({}): {}", event.orderId(), transport.description(),
+				e.getMessage(), e);
 		}
 	}
 

@@ -116,7 +116,7 @@ class OrderConfirmationEmailTests {
 			"<b>1 Main St</b>",
 			List.of(),
 			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
-		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co");
+		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co", null, null);
 
 		OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings);
 
