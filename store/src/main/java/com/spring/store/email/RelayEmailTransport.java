@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 // Sends through the Google Apps Script mail relay (docs/mail-relay/Code.gs) over HTTPS.
 // Used on hosts that block SMTP ports, like Render's free plan. The relay sends from the Gmail
@@ -57,12 +58,21 @@ class RelayEmailTransport implements EmailTransport {
 		body.put("fromName", settings.fromName());
 		body.put("replyTo", settings.replyTo());
 
-		RelayResponse response = restClient.post()
-			.uri(relayUrl)
-			.contentType(MediaType.APPLICATION_JSON)
-			.body(body)
-			.retrieve()
-			.body(RelayResponse.class);
+		RelayResponse response;
+		try {
+			response = restClient.post()
+				.uri(relayUrl)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(body)
+				.retrieve()
+				.body(RelayResponse.class);
+		} catch (RestClientResponseException e) {
+			// Google answers with a full HTML page; log a short, useful line instead
+			throw new IllegalStateException("mail relay returned HTTP " + e.getStatusCode().value()
+				+ (e.getStatusCode().value() == 403 || e.getStatusCode().value() == 401
+					? " (the web app's \"Who has access\" must be \"Anyone\", and the URL must end in /exec)"
+					: ""));
+		}
 
 		if (response == null || !response.ok()) {
 			throw new IllegalStateException("mail relay refused the email: "

@@ -2,6 +2,7 @@ import { startTransition } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { useCart } from "./cart/CartContext";
+import { siteUrl } from "../utils/siteUrl";
 
 export default function HeaderComponent() {
   const { lineCount } = useCart();
@@ -16,11 +17,16 @@ export default function HeaderComponent() {
   }
 
   return (
-    <header className="navbar navbar-expand bg-body-tertiary border-bottom sticky-top">
+    <header className="site-header navbar navbar-expand bg-body-tertiary border-bottom sticky-top">
       <div className="container">
-        <Link className="navbar-brand fw-semibold" to="/items">
-          Store
+        <Link className="navbar-brand py-0" to="/items">
+          <img src={siteUrl("/logo.png")} alt="Slow Prints" className="site-logo" />
         </Link>
+        <nav className="navbar-nav">
+          <NavLink to="/gallery" className="nav-link">
+            Gallery
+          </NavLink>
+        </nav>
 
         {/* top right: login (or admin links), then cart */}
         <div className="d-flex align-items-center gap-2 ms-auto">

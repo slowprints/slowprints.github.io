@@ -1,0 +1,27 @@
+/* Slow Prints logo in the header (logo.png is 2x this size, for sharp screens) */
+.site-logo {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+/* phones: tighter header so Store, Gallery, Log in and Cart fit on one line */
+@media (max-width: 420px) {
+  .site-header .navbar-brand {
+    margin-right: 0.5rem;
+  }
+
+  .site-logo {
+    height: 32px;
+  }
+
+  .site-header .nav-link {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .site-header .btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+  }
+}

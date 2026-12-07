@@ -57,6 +57,9 @@ It also shows up in Gmail's **Sent** folder.
 
 If the log says `confirmation email failed`:
 
+- `HTTP 403` (Google's "You need access" page): the deployment's **Who has access** isn't **Anyone**
+  (it must not be "Anyone with Google account"), or the URL is the `/dev` test URL instead of `/exec`.
+  Open the URL in a private window: it should show `mail relay is running; send a POST`.
 - `unauthorized`: `MAIL_RELAY_SECRET` on Render and `RELAY_SECRET` in the script don't match.
 - `RELAY_SECRET script property is missing`: step 2.4 wasn't saved.
 - an HTML/"could not parse" error: the URL isn't the `/exec` web app URL, or access isn't set to "Anyone".

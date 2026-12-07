@@ -16,6 +16,15 @@ const MAX_QTY = 999;
 const sizeText = (line: ItemLine) =>
   `Size ${line.size} · ${line.length} × ${line.width}${line.height ? ` × ${line.height}` : ""}`;
 
+const DIMENSION_UNIT = "cm";
+
+// "12 × 4 cm (L × W)" for flat items (height 0 or empty), "7.5 × 7.5 × 6 cm (L × W × H)" otherwise
+function dimensionsText(line: ItemLine): string {
+  const hasHeight = line.height != null && line.height > 0;
+  const sizes = hasHeight ? [line.length, line.width, line.height] : [line.length, line.width];
+  return `${sizes.join(" × ")} ${DIMENSION_UNIT} (${hasHeight ? "L × W × H" : "L × W"})`;
+}
+
 // Child page of Items: pick size, quantity and color, then add to cart
 export default function ItemDetailComponent() {
   const { id } = useParams<{ id: string }>();
@@ -144,6 +153,13 @@ export default function ItemDetailComponent() {
                 <span className="fw-semibold">Price:</span>{" "}
                 {selectedLine && `${formatPrice(selectedLine.price)} each`}
               </p>
+
+              {/* Dimensions of the selected size (item_line length, width, height) */}
+              {selectedLine && (
+                <p className="mb-3">
+                  <span className="fw-semibold">Dimensions:</span> {dimensionsText(selectedLine)}
+                </p>
+              )}
 
               {/* Discount note when this price matches a discount rule */}
               {selectedLine && matchingRules.length > 0 && (
