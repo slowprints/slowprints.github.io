@@ -29,6 +29,10 @@ public class Item {
 
 	private boolean custom = false;
 
+	// shown on the item's page; null until one is written (up to 2000 characters)
+	@Column(length = 2000)
+	private String description;
+
 	// colors this item can be ordered in; stored in table item_color (item_id, color)
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(name = "item_color", joinColumns = @JoinColumn(name = "item_id"))
@@ -76,6 +80,14 @@ public class Item {
 
 	public void setCustom(boolean custom) {
 		this.custom = custom;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
 	}
 
 	public Set<Color> getColors() {

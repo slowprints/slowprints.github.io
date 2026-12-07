@@ -124,6 +124,9 @@ export default function ItemDetailComponent() {
         <div className="col-md-7 item-detail">
           <h1 className="text-capitalize mb-3">{item.name}</h1>
 
+          {/* Description (hidden until one is written); keeps the line breaks typed in the database */}
+          {item.description?.trim() && <p className="item-description mb-4">{item.description.trim()}</p>}
+
           {lines.length === 0 ? (
             <p className="text-muted">This item isn't for sale yet (no price set).</p>
           ) : (

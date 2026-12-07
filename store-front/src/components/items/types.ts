@@ -20,6 +20,7 @@ export type Item = {
   name: string;
   media: string | null; // link to a photo or youtube video
   custom: boolean;
+  description: string | null; // shown on the item page; null until written
   colors: Color[]; // colors this item can be ordered in
 };
 
