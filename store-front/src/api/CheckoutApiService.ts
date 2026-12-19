@@ -9,6 +9,7 @@ export type CheckoutRequest = {
   lastName: string;
   streetAddress: string; // delivery address
   email: string;
+  description: string | null; // optional note from the customer
   lines: { itemLineId: number; quantity: number; color: Color }[];
 };
 

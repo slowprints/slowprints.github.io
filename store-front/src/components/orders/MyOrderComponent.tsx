@@ -27,6 +27,9 @@ export default function MyOrderComponent() {
       {order.streetAddress && (
         <p><span className="fw-semibold">Delivery address:</span> {order.streetAddress}</p>
       )}
+      {order.description && (
+        <p className="order-description"><span className="fw-semibold">Your note:</span> {order.description}</p>
+      )}
       <OrderLinesTable order={order} />
       <Link to="/login" className="btn btn-outline-dark mt-4">Look up another order</Link>
     </div>

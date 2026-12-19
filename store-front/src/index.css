@@ -1,3 +1,8 @@
+/* customer notes on orders keep their line breaks */
+.order-description {
+  white-space: pre-line;
+}
+
 /* Slow Prints logo in the header (logo.png is 2x this size, for sharp screens) */
 .site-logo {
   display: block;

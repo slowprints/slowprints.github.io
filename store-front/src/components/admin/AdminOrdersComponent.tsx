@@ -101,6 +101,11 @@ export default function AdminOrdersComponent() {
                                 {[detail.order.customer.firstName, detail.order.customer.lastName].filter(Boolean).join(" ")}
                                 {detail.order.streetAddress ? ` · ${detail.order.streetAddress}` : " · no address on file"}
                               </p>
+                              {detail.order.description && (
+                                <p className="mb-2 small order-description">
+                                  <span className="fw-semibold">Customer note:</span> {detail.order.description}
+                                </p>
+                              )}
                               <OrderLinesTable order={detail.order} />
                             </>
                           )}

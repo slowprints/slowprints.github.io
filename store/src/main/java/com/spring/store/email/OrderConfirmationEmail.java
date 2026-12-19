@@ -43,6 +43,9 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 		if (order.streetAddress() != null) {
 			b.append("Delivery address: ").append(order.streetAddress()).append("\n\n");
 		}
+		if (order.description() != null) {
+			b.append("Your note: ").append(order.description()).append("\n\n");
+		}
 		b.append("Next Steps\n");
 		b.append("Keith will process the order and email you on expected delivery date.\n");
 		b.append("You can pay upon delivery either through cash or e-transfer: ").append(settings.paymentEmail()).append("\n\n");
@@ -73,6 +76,8 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 
 		String address = order.streetAddress() == null ? ""
 			: "<p style=\"margin:16px 0\"><strong>Delivery address:</strong> " + esc(order.streetAddress()) + "</p>";
+		String note = order.description() == null ? ""
+			: "<p style=\"margin:16px 0;white-space:pre-line\"><strong>Your note:</strong> " + esc(order.description()) + "</p>";
 
 		return """
 			<!doctype html>
@@ -86,7 +91,7 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 			<tbody>%s</tbody>
 			<tfoot>%s</tfoot>
 			</table>
-			%s
+			%s%s
 			<h3 style="font-size:16px;margin:20px 0 6px">Next Steps</h3>
 			<p style="margin:0 0 6px">Keith will process the order and email you on expected delivery date.</p>
 			<p style="margin:0 0 16px">You can pay upon delivery either through cash or e-transfer: <strong>%s</strong></p>
@@ -95,7 +100,7 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 			</body></html>
 			""".formatted(esc(firstName), order.orderId(),
 				th("Item", "left"), th("Qty", "center"), th("Price", "right"),
-				rows, totals, address, esc(settings.paymentEmail()));
+				rows, totals, address, note, esc(settings.paymentEmail()));
 	}
 
 	private static String th(String label, String align) {

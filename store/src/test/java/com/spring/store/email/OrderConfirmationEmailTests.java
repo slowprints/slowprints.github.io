@@ -65,6 +65,7 @@ class OrderConfirmationEmailTests {
 		// 6 x keychain size 2 ($0.50, qualifies for the seeded 10% rule) + 1 bookmark
 		CheckoutResponse response = checkoutService.checkout(new CheckoutRequest(
 			"Nami", "Cat", "77 Orange Town Rd, Toronto, ON", "nami@example.com",
+			"  Please leave it at the side door.\nThanks!  ",
 			List.of(new CheckoutRequest.Line(2, 6, Color.PINK), new CheckoutRequest.Line(1, 1, Color.GREEN))));
 		assertTrue(response.confirmationEmail());
 
@@ -88,6 +89,7 @@ class OrderConfirmationEmailTests {
 		assertTrue(text.contains("Quantity discount: -$0.30"), text);
 		assertTrue(text.contains("Total: $3.70"), text);
 		assertTrue(text.contains("Delivery address: 77 Orange Town Rd, Toronto, ON"), text);
+		assertTrue(text.contains("Your note: Please leave it at the side door.\nThanks!\n"), text);
 		assertTrue(text.contains("Next Steps"), text);
 		assertTrue(text.contains("Keith will process the order and email you on expected delivery date."), text);
 		assertTrue(text.contains("either through cash or e-transfer: keith.dang11@gmail.com"), text);
@@ -99,13 +101,14 @@ class OrderConfirmationEmailTests {
 		assertTrue(html.contains("Hello Nami,"), html);
 		assertTrue(html.contains("Order #" + response.orderId()), html);
 		assertTrue(html.contains("77 Orange Town Rd, Toronto, ON"), html);
+		assertTrue(html.contains("Please leave it at the side door."), html);
 	}
 
 	@Test
 	void failedCheckoutSendsNoEmail() throws Exception {
 		// missing street address -> checkout is rejected, nothing is saved, nothing is emailed
 		assertThrows(Exception.class, () -> checkoutService.checkout(new CheckoutRequest(
-			"Zoro", "Roronoa", "  ", "zoro@example.com", List.of(new CheckoutRequest.Line(1, 1, Color.RED)))));
+			"Zoro", "Roronoa", "  ", "zoro@example.com", null, List.of(new CheckoutRequest.Line(1, 1, Color.RED)))));
 		assertFalse(greenMail.waitForIncomingEmail(1_500, 1), "an email was sent for a failed checkout");
 	}
 
@@ -114,6 +117,7 @@ class OrderConfirmationEmailTests {
 		OrderDetails order = new OrderDetails(99, false,
 			new OrderDetails.Customer("<script>alert(1)</script>", "X", "x@example.com"),
 			"<b>1 Main St</b>",
+			"<i>note</i>",
 			List.of(),
 			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co", null, null);
@@ -123,6 +127,7 @@ class OrderConfirmationEmailTests {
 		assertFalse(email.html().contains("<script>"), email.html());
 		assertTrue(email.html().contains("&lt;script&gt;"), email.html());
 		assertTrue(email.html().contains("&lt;b&gt;1 Main St&lt;/b&gt;"), email.html());
+		assertTrue(email.html().contains("&lt;i&gt;note&lt;/i&gt;"), email.html());
 	}
 
 	// the decoded content of the first part with this content type

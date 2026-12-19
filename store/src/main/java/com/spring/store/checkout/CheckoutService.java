@@ -13,12 +13,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.spring.store.colors.ColorSettings;
+import com.spring.store.colors.StockColor;
+import com.spring.store.colors.StockColorRepository;
 import com.spring.store.discount.DiscountService;
 import com.spring.store.email.EmailSettings;
 import com.spring.store.email.OrderPlacedEvent;
 import com.spring.store.discount.OrderDiscountBreakdown;
 import com.spring.store.itemline.ItemLine;
 import com.spring.store.itemline.ItemLineRepository;
+import com.spring.store.items.Color;
 import com.spring.store.items.Item;
 import com.spring.store.items.ItemRepository;
 import com.spring.store.order.Order;
@@ -36,6 +40,7 @@ public class CheckoutService {
 	private static final int MAX_EMAIL = 255;
 	private static final int MAX_ADDRESS = 255;
 	private static final int MAX_QUANTITY = 999;
+	private static final int MAX_DESCRIPTION = 1000;
 
 	private final CustomerRepository customerRepository;
 	private final OrderRepository orderRepository;
@@ -45,11 +50,14 @@ public class CheckoutService {
 	private final DiscountService discountService;
 	private final ApplicationEventPublisher events;
 	private final EmailSettings emailSettings;
+	private final ColorSettings colorSettings;
+	private final StockColorRepository stockColorRepository;
 
 	public CheckoutService(CustomerRepository customerRepository, OrderRepository orderRepository,
 			OrderItemsLineRepository orderItemsLineRepository, ItemLineRepository itemLineRepository,
 			ItemRepository itemRepository, DiscountService discountService,
-			ApplicationEventPublisher events, EmailSettings emailSettings) {
+			ApplicationEventPublisher events, EmailSettings emailSettings,
+			ColorSettings colorSettings, StockColorRepository stockColorRepository) {
 		this.customerRepository = customerRepository;
 		this.orderRepository = orderRepository;
 		this.orderItemsLineRepository = orderItemsLineRepository;
@@ -58,6 +66,8 @@ public class CheckoutService {
 		this.discountService = discountService;
 		this.events = events;
 		this.emailSettings = emailSettings;
+		this.colorSettings = colorSettings;
+		this.stockColorRepository = stockColorRepository;
 	}
 
 	// customer + order + order lines are saved together: if anything fails, nothing is saved
@@ -70,6 +80,7 @@ public class CheckoutService {
 		if (!EMAIL.matcher(email).matches()) {
 			throw badRequest("Email is not valid");
 		}
+		String description = optionalText(request.description(), "Description", MAX_DESCRIPTION);
 		List<CheckoutRequest.Line> lines = request.lines();
 		if (lines == null || lines.isEmpty()) {
 			throw badRequest("Cart is empty");
@@ -83,7 +94,9 @@ public class CheckoutService {
 		customer.setLastName(lastName);
 		customer = customerRepository.save(customer);
 
-		Order order = orderRepository.save(new Order(customer.getCustomerId(), streetAddress, false));
+		Order newOrder = new Order(customer.getCustomerId(), streetAddress, false);
+		newOrder.setDescription(description);
+		Order order = orderRepository.save(newOrder);
 
 		for (CheckoutRequest.Line line : lines) {
 			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), line.itemLineId(),
@@ -98,7 +111,8 @@ public class CheckoutService {
 			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal(), emailSettings.enabled());
 	}
 
-	// every line must reference a real item line, a sane quantity, and a color that item comes in
+	// every line must reference a real item line, a sane quantity, and a color that's offered:
+	// an in-stock color from the colors table, or (with app.colors.per-item=true) one of the item's own colors
 	private void validateLines(List<CheckoutRequest.Line> lines) {
 		Set<Integer> itemLineIds = lines.stream()
 			.map(CheckoutRequest.Line::itemLineId)
@@ -110,6 +124,8 @@ public class CheckoutService {
 			.collect(Collectors.toSet());
 		Map<Integer, Item> items = itemRepository.findAllById(itemIds).stream()
 			.collect(Collectors.toMap(Item::getId, Function.identity()));
+		Set<Color> inStock = colorSettings.perItem() ? Set.of()
+			: stockColorRepository.findByAvailableTrue().stream().map(StockColor::getColor).collect(Collectors.toSet());
 
 		for (CheckoutRequest.Line line : lines) {
 			ItemLine itemLine = itemLines.get(line.itemLineId());
@@ -126,7 +142,8 @@ public class CheckoutService {
 			if (line.color() == null) {
 				throw badRequest("Pick a color for " + item.getName());
 			}
-			if (!item.getColors().contains(line.color())) {
+			Set<Color> offered = colorSettings.perItem() ? item.getColors() : inStock;
+			if (!offered.contains(line.color())) {
 				throw badRequest(item.getName() + " is not available in " + line.color());
 			}
 		}
@@ -135,6 +152,18 @@ public class CheckoutService {
 	private String requireText(String value, String field, int maxLength) {
 		if (value == null || value.isBlank()) {
 			throw badRequest(field + " is required");
+		}
+		String trimmed = value.trim();
+		if (trimmed.length() > maxLength) {
+			throw badRequest(field + " must be at most " + maxLength + " characters");
+		}
+		return trimmed;
+	}
+
+	// blank -> null; otherwise trimmed and length-checked
+	private String optionalText(String value, String field, int maxLength) {
+		if (value == null || value.isBlank()) {
+			return null;
 		}
 		String trimmed = value.trim();
 		if (trimmed.length() > maxLength) {

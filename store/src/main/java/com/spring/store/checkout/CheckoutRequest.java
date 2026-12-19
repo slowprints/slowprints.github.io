@@ -10,6 +10,7 @@ public record CheckoutRequest(
 		String lastName,
 		String streetAddress,
 		String email,
+		String description, // optional note from the customer; may be null
 		List<Line> lines) {
 
 	// one cart row; the unit price is looked up server-side from itemLineId, never trusted from the client

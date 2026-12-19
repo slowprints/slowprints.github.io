@@ -9,6 +9,7 @@ import { useDiscountRules } from "../discount/DiscountRulesContext";
 import { useCart } from "./CartContext";
 
 const MAX_QTY = 999;
+const MAX_DESCRIPTION = 1000;
 
 // Cart page: every line in the cart as a table, a total row, and the checkout form
 export default function CartComponent() {
@@ -18,6 +19,7 @@ export default function CartComponent() {
   const [lastName, setLastName] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [email, setEmail] = useState("");
+  const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<CheckoutResponse | null>(null);
@@ -44,6 +46,7 @@ export default function CartComponent() {
       lastName: lastName.trim(),
       streetAddress: streetAddress.trim(),
       email: email.trim(),
+      description: description.trim() || null,
       lines: lines.map((l) => ({ itemLineId: l.itemLineId, quantity: l.quantity, color: l.color })),
     })
       .then((response) => {
@@ -206,6 +209,17 @@ export default function CartComponent() {
             <label htmlFor="email" className="form-label">Email</label>
             <input id="email" type="email" className="form-control" required maxLength={255}
               autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="col-12">
+            <label htmlFor="description" className="form-label">
+              Description <span className="text-muted fw-normal">(optional)</span>
+            </label>
+            <textarea id="description" className="form-control" rows={3} maxLength={MAX_DESCRIPTION}
+              placeholder="Anything we should know: special requests, delivery instructions, questions..."
+              value={description} onChange={(e) => setDescription(e.target.value)} />
+            {description.length > MAX_DESCRIPTION - 100 && (
+              <div className="form-text">{MAX_DESCRIPTION - description.length} characters left</div>
+            )}
           </div>
         </div>
 

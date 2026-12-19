@@ -1,5 +1,6 @@
 package com.spring.store.order;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -21,6 +22,10 @@ public class Order {
 	private String streetAddress;
 
 	private boolean bProcessed = false;
+
+	// optional note the customer wrote at checkout; null if none
+	@Column(length = 1000)
+	private String description;
 
 	protected Order() {
 		// required by JPA
@@ -54,6 +59,14 @@ public class Order {
 
 	public void setStreetAddress(String streetAddress) {
 		this.streetAddress = streetAddress;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
 	}
 
 	public boolean isBProcessed() {

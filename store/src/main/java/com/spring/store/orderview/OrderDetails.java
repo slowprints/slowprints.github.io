@@ -12,6 +12,7 @@ public record OrderDetails(
 		boolean processed,
 		Customer customer,
 		String streetAddress,
+		String description, // the customer's note from checkout; null if none
 		List<Line> lines,
 		BigDecimal orderSubtotal,
 		BigDecimal totalDiscount,

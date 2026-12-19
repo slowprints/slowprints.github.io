@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { retrieveColorOptions } from "../../api/ColorApiService";
 import { retrieveItem, retrieveItemLines, retrieveItemPhotos } from "../../api/ItemApiService";
 import { useCart } from "../cart/CartContext";
 import ColorSwatch from "./ColorSwatch";
@@ -34,6 +35,7 @@ export default function ItemDetailComponent() {
   const [item, setItem] = useState<Item | null>(null);
   const [lines, setLines] = useState<ItemLine[]>([]);
   const [photos, setPhotos] = useState<ItemPhoto[]>([]);
+  const [colors, setColors] = useState<Color[]>([]); // colors offered for this item
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,8 +52,9 @@ export default function ItemDetailComponent() {
     setQuantityInput("1");
     setAddedMessage(null);
 
-    Promise.all([retrieveItem(Number(id)), retrieveItemLines(Number(id)), retrieveItemPhotos(Number(id))])
-      .then(([itemResponse, linesResponse, photosResponse]) => {
+    Promise.all([retrieveItem(Number(id)), retrieveItemLines(Number(id)), retrieveItemPhotos(Number(id)),
+      retrieveColorOptions()])
+      .then(([itemResponse, linesResponse, photosResponse, colorsResponse]) => {
         if (!itemResponse.data) {
           setError(`Item ${id} not found.`);
           return;
@@ -60,9 +63,13 @@ export default function ItemDetailComponent() {
         setItem(itemResponse.data);
         setLines(sorted);
         setPhotos(photosResponse.data);
+        // shared in-stock colors for every item, unless the backend is set to per-item colors
+        // (app.colors.per-item=true), in which case each item's own list is used as before
+        const offered = sortColors(colorsResponse.data.perItem ? itemResponse.data.colors : colorsResponse.data.available);
+        setColors(offered);
         // defaults: first size, quantity 1 (set above), first color -> "Add to cart" works right away
         setSelectedLineId(sorted[0]?.itemLineId ?? null);
-        setColor(sortColors(itemResponse.data.colors)[0] ?? null);
+        setColor(offered[0] ?? null);
       })
       .catch((err) => {
         console.log(err);
@@ -74,7 +81,6 @@ export default function ItemDetailComponent() {
   const selectedLine = lines.find((l) => l.itemLineId === selectedLineId) ?? null;
   const quantity = Number.parseInt(quantityInput, 10);
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
-  const colors = item ? sortColors(item.colors) : [];
   const canAdd = !!selectedLine && quantityValid && !!color;
 
   // discounts: rules for the selected size's price, counting what's already in the cart at that price

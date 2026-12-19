@@ -26,6 +26,7 @@ export type OrderDetails = {
   processed: boolean;
   customer: { firstName: string | null; lastName: string | null; email: string | null };
   streetAddress: string | null; // delivery address (null for orders placed before addresses existed)
+  description: string | null; // the customer's note from checkout
   lines: OrderDetailsLine[];
   orderSubtotal: number;
   totalDiscount: number;

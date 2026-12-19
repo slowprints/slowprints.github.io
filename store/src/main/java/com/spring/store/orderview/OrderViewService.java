@@ -129,7 +129,8 @@ public class OrderViewService {
 		OrderDetails.Customer customerInfo = customer != null
 			? new OrderDetails.Customer(customer.getFirstName(), customer.getLastName(), customer.getEmail())
 			: new OrderDetails.Customer(null, null, null);
-		return new OrderDetails(order.getId(), order.isBProcessed(), customerInfo, order.getStreetAddress(), detailLines,
+		return new OrderDetails(order.getId(), order.isBProcessed(), customerInfo, order.getStreetAddress(),
+			order.getDescription(), detailLines,
 			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal());
 	}
 

@@ -108,7 +108,7 @@ class RelayEmailTransportTests {
 	@Test
 	void checkoutSendsConfirmationThroughRelay(CapturedOutput output) throws Exception {
 		CheckoutResponse response = checkoutService.checkout(new CheckoutRequest(
-			"Nami", "Cat", "77 Orange Town Rd", "nami@example.com",
+			"Nami", "Cat", "77 Orange Town Rd", "nami@example.com", null,
 			List.of(new CheckoutRequest.Line(2, 6, Color.PINK))));
 
 		waitFor(() -> output.getOut().contains("Order #" + response.orderId() + " confirmation sent"));
@@ -134,7 +134,7 @@ class RelayEmailTransportTests {
 		nextResult = "{\"ok\":false,\"error\":\"daily email quota used up\"}";
 
 		CheckoutResponse response = checkoutService.checkout(new CheckoutRequest(
-			"Zoro", "Roronoa", "3 Sword St", "zoro@example.com",
+			"Zoro", "Roronoa", "3 Sword St", "zoro@example.com", null,
 			List.of(new CheckoutRequest.Line(1, 1, Color.GREEN))));
 
 		waitFor(() -> output.getOut().contains("Order #" + response.orderId() + " confirmation email failed"));
