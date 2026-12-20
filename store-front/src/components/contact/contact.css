@@ -1,0 +1,33 @@
+.contact-list {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 1.15rem;
+}
+
+.contact-list li + li {
+  margin-top: 0.9rem;
+}
+
+.contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--bs-body-color);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.contact-link:hover,
+.contact-link:focus-visible {
+  color: var(--bs-link-color);
+  text-decoration: underline;
+}
+
+.contact-link svg {
+  flex-shrink: 0;
+}
+
+.contact-note {
+  max-width: 32rem;
+  margin-top: 2rem;
+}

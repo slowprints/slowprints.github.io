@@ -10,14 +10,32 @@
   width: auto;
 }
 
-/* phones: tighter header so Store, Gallery, Log in and Cart fit on one line */
+/* header buttons never wrap their text onto two lines */
+.site-header .btn {
+  white-space: nowrap;
+}
+
+/* phones: tighter header so the logo, Gallery, Contact, Log in and Cart fit on one line */
 @media (max-width: 420px) {
+  .site-header .container {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    /* the admin's extra buttons (Orders, Log out) move to a second row instead of overflowing */
+    flex-wrap: wrap;
+    justify-content: flex-start; /* keep Gallery beside the logo; the buttons still sit on the right */
+    row-gap: 0.4rem;
+  }
+
   .site-header .navbar-brand {
-    margin-right: 0.5rem;
+    margin-right: 0.25rem;
   }
 
   .site-logo {
-    height: 32px;
+    height: 28px;
+  }
+
+  .site-header .gap-2 {
+    gap: 0.3rem !important;
   }
 
   .site-header .nav-link {
@@ -26,7 +44,7 @@
   }
 
   .site-header .btn {
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.45rem;
     font-size: 0.875rem;
   }
 }
