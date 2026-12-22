@@ -1,9 +1,10 @@
+import DiscountTable from "../discount/DiscountTable";
 import "./contact.css";
 
 const EMAIL = "keith.dang11@proton.me";
 const INSTAGRAM = "slow.prints";
 
-// Contact page: email and Instagram, plus where to find other designs to ask about
+// Contact page: email and Instagram, where to find other designs to ask about, and the discount table
 export default function ContactComponent() {
   return (
     <div className="container py-5 contact-page">
@@ -31,6 +32,8 @@ export default function ContactComponent() {
         <a href="https://makerworld.com/" target="_blank" rel="noopener noreferrer">MakerWorld</a>{" "}
         and send the link to the print by email or Instagram.
       </p>
+
+      <DiscountTable />
     </div>
   );
 }

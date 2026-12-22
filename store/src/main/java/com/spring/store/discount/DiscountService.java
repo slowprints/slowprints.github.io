@@ -69,16 +69,47 @@ public class DiscountService {
 			qtyByPriceKey.merge(priceKey(unitPrice), line.getQuantity(), Integer::sum);
 		}
 
-		// which price buckets qualify, and at what discount (best percent wins if multiple rules)
-		Map<String, Double> qualifyingPriceDiscount = new HashMap<>();
+		// active, usable rules split by kind
+		List<DiscountRule> universalRules = new ArrayList<>();
+		List<DiscountRule> priceRules = new ArrayList<>();
 		for (DiscountRule rule : discountRuleRepository.findByActiveTrue()) {
 			if (!isUsable(rule)) {
 				continue;
 			}
-			String key = priceKey(normalize(rule.getPrice()));
-			int bucketQty = qtyByPriceKey.getOrDefault(key, 0);
-			if (bucketQty >= rule.getMinQuantity()) {
-				qualifyingPriceDiscount.merge(key, clampPercent(rule.getDiscountPercent()), Math::max);
+			if (rule.isBApplyAll()) {
+				universalRules.add(rule);
+			} else if (rule.getPrice() != null) {
+				priceRules.add(rule);
+			}
+		}
+
+		// discount percent for each line, in the same order as working
+		List<Double> percents = new ArrayList<>();
+		if (!universalRules.isEmpty()) {
+			// universal mode (price rules are switched off): the whole order's quantity counts,
+			// and the best qualifying percent applies to every line
+			int totalQty = working.stream().mapToInt(Working::quantity).sum();
+			double best = 0;
+			for (DiscountRule rule : universalRules) {
+				if (totalQty >= rule.getMinQuantity()) {
+					best = Math.max(best, clampPercent(rule.getDiscountPercent()));
+				}
+			}
+			for (int i = 0; i < working.size(); i++) {
+				percents.add(best);
+			}
+		} else {
+			// price mode: which price buckets qualify, and at what discount (best percent wins if multiple rules)
+			Map<String, Double> qualifyingPriceDiscount = new HashMap<>();
+			for (DiscountRule rule : priceRules) {
+				String key = priceKey(normalize(rule.getPrice()));
+				int bucketQty = qtyByPriceKey.getOrDefault(key, 0);
+				if (bucketQty >= rule.getMinQuantity()) {
+					qualifyingPriceDiscount.merge(key, clampPercent(rule.getDiscountPercent()), Math::max);
+				}
+			}
+			for (Working w : working) {
+				percents.add(qualifyingPriceDiscount.getOrDefault(priceKey(w.unitPrice), 0.0));
 			}
 		}
 
@@ -87,8 +118,9 @@ public class DiscountService {
 		BigDecimal orderSubtotal = BigDecimal.ZERO;
 		BigDecimal totalDiscount = BigDecimal.ZERO;
 
-		for (Working w : working) {
-			double percent = qualifyingPriceDiscount.getOrDefault(priceKey(w.unitPrice), 0.0);
+		for (int i = 0; i < working.size(); i++) {
+			Working w = working.get(i);
+			double percent = percents.get(i);
 
 			BigDecimal discountAmount = w.lineSubtotal
 				.multiply(BigDecimal.valueOf(percent))

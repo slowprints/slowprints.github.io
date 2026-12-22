@@ -7,7 +7,7 @@ import ColorSwatch from "./ColorSwatch";
 import ItemGallery from "./ItemGallery";
 import { colorLabel, sortColors } from "./colors";
 import { formatCents, formatPrice, toCents } from "../../utils/money";
-import { formatPercent, priceLines, quantityByPrice, rulesForPrice } from "../../utils/pricing";
+import { formatPercent, priceLines, quantityByPrice, rulesForPrice, totalQuantity, universalRules } from "../../utils/pricing";
 import { useDiscountRules } from "../discount/DiscountRulesContext";
 import type { Color, Item, ItemLine, ItemPhoto } from "./types";
 
@@ -83,11 +83,16 @@ export default function ItemDetailComponent() {
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
   const canAdd = !!selectedLine && quantityValid && !!color;
 
-  // discounts: rules for the selected size's price, counting what's already in the cart at that price
-  const matchingRules = selectedLine ? rulesForPrice(rules, selectedLine.price) : [];
-  const inCartAtPrice = selectedLine
-    ? quantityByPrice(cartLines).get(toCents(selectedLine.price)) ?? 0
-    : 0;
+  // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
+  // size's price; plus how many already in the cart count towards them
+  const universal = universalRules(rules);
+  const universalMode = universal.length > 0;
+  const matchingRules = universalMode ? universal : selectedLine ? rulesForPrice(rules, selectedLine.price) : [];
+  const inCartCounted = universalMode
+    ? totalQuantity(cartLines)
+    : selectedLine
+      ? quantityByPrice(cartLines).get(toCents(selectedLine.price)) ?? 0
+      : 0;
   // what this quantity would cost once added (priced together with the current cart)
   const cost =
     selectedLine && quantityValid
@@ -95,7 +100,7 @@ export default function ItemDetailComponent() {
       : null;
   // the next threshold not yet reached, for an "add N more" hint
   const nextRule = quantityValid
-    ? matchingRules.find((r) => inCartAtPrice + quantity < r.minQuantity)
+    ? matchingRules.find((r) => inCartCounted + quantity < r.minQuantity)
     : undefined;
 
   function handleAddToCart() {
@@ -170,17 +175,19 @@ export default function ItemDetailComponent() {
                 </p>
               )}
 
-              {/* Discount note when this price matches a discount rule */}
+              {/* Discount note: universal rules, or the rules matching this price */}
               {selectedLine && matchingRules.length > 0 && (
                 <div className="discount-note-box mb-3">
                   {matchingRules.map((rule) => (
                     <div key={rule.id} className="fw-semibold">
-                      Buy {rule.minQuantity}+, save {formatPercent(rule.discountPercent)}
+                      Buy {rule.minQuantity}+{universalMode && " items"}, save {formatPercent(rule.discountPercent)}
                     </div>
                   ))}
                   <div className="small">
-                    All items priced {formatPrice(selectedLine.price)} count together, including other items in your cart
-                    {inCartAtPrice > 0 && ` (you have ${inCartAtPrice} already)`}.
+                    {universalMode
+                      ? "Applies to everything in your cart: mix and match any items"
+                      : `All items priced ${formatPrice(selectedLine.price)} count together, including other items in your cart`}
+                    {inCartCounted > 0 && ` (you have ${inCartCounted} already)`}.
                   </div>
                 </div>
               )}
@@ -233,7 +240,8 @@ export default function ItemDetailComponent() {
                 </p>
                 {nextRule && selectedLine && (
                   <div className="small text-success">
-                    Add {nextRule.minQuantity - inCartAtPrice - quantity} more at {formatPrice(selectedLine.price)} to
+                    Add {nextRule.minQuantity - inCartCounted - quantity} more
+                    {universalMode ? " of any item" : ` at ${formatPrice(selectedLine.price)}`} to
                     save {formatPercent(nextRule.discountPercent)}.
                   </div>
                 )}

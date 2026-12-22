@@ -36,6 +36,7 @@ public class DiscountRuleJpaResource {
 
 	@PostMapping("/discountrules")
 	public ResponseEntity<DiscountRule> createDiscountRule(@RequestBody DiscountRule discountRule) {
+		requirePriceUnlessUniversal(discountRule);
 		DiscountRule saved = discountRuleRepository.save(discountRule);
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest()
 			.path("/{id}")
@@ -49,6 +50,7 @@ public class DiscountRuleJpaResource {
 		if (!discountRuleRepository.existsById(id)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "DiscountRule " + id + " not found");
 		}
+		requirePriceUnlessUniversal(discountRule);
 		discountRule.setId(id);
 		return discountRuleRepository.save(discountRule);
 	}
@@ -60,6 +62,14 @@ public class DiscountRuleJpaResource {
 		}
 		discountRuleRepository.deleteById(id);
 		return ResponseEntity.noContent().build();
+	}
+
+	// a price rule needs a price; a universal rule (applyAll) doesn't use one
+	private void requirePriceUnlessUniversal(DiscountRule rule) {
+		if (!rule.isBApplyAll() && rule.getPrice() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+				"price is required unless applyAll is true");
+		}
 	}
 
 }

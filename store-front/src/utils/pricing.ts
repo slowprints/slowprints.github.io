@@ -2,7 +2,10 @@ import type { DiscountRule } from "../api/DiscountApiService";
 import { toCents } from "./money";
 
 // Client-side copy of the backend's DiscountService, so prices shown before checkout
-// match what POST /checkout charges:
+// match what POST /checkout charges.
+// Universal mode (any active universal rule, applyAll = true): price rules are switched off;
+//   the whole cart's quantity counts and the best qualifying percent applies to every line.
+// Price mode (no universal rules):
 //   - lines are grouped by unit price ("price bucket"), across different items
 //   - a rule applies when the bucket's combined quantity >= minQuantity
 //   - if several rules qualify for a bucket, the highest percent wins (they don't stack)
@@ -30,13 +33,32 @@ const isUsable = (rule: DiscountRule) =>
 
 const clampPercent = (percent: number) => Math.min(Math.max(percent, 0), 100);
 
-// usable rules for one unit price, smallest threshold first
+const byThreshold = (a: DiscountRule, b: DiscountRule) => a.minQuantity - b.minQuantity;
+
+// usable universal rules, smallest threshold first
+export function universalRules(rules: DiscountRule[]): DiscountRule[] {
+  return rules.filter((r) => isUsable(r) && r.applyAll).sort(byThreshold);
+}
+
+// true while any universal rule is on: price rules are then neither applied nor shown
+export const isUniversalMode = (rules: DiscountRule[]) => universalRules(rules).length > 0;
+
+// usable price rules (price mode only)
+function priceRules(rules: DiscountRule[]): (DiscountRule & { price: number })[] {
+  if (isUniversalMode(rules)) return [];
+  return rules.filter((r): r is DiscountRule & { price: number } => isUsable(r) && !r.applyAll && r.price !== null);
+}
+
+// usable price rules for one unit price, smallest threshold first ([] in universal mode)
 export function rulesForPrice(rules: DiscountRule[], price: number): DiscountRule[] {
   const cents = toCents(price);
-  return rules
-    .filter((r) => isUsable(r) && toCents(r.price) === cents)
-    .sort((a, b) => a.minQuantity - b.minQuantity);
+  return priceRules(rules)
+    .filter((r) => toCents(r.price) === cents)
+    .sort(byThreshold);
 }
+
+// total quantity of every line
+export const totalQuantity = (lines: PriceableLine[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
 
 // combined quantity per price bucket (key = unit price in cents)
 export function quantityByPrice(lines: PriceableLine[]): Map<number, number> {
@@ -49,21 +71,31 @@ export function quantityByPrice(lines: PriceableLine[]): Map<number, number> {
 }
 
 export function priceLines(lines: PriceableLine[], rules: DiscountRule[]): PricedCart {
-  const bucketQty = quantityByPrice(lines);
+  const universal = universalRules(rules);
+  let percentFor: (line: PriceableLine) => number;
 
-  // best qualifying percent for each bucket
-  const percentByPrice = new Map<number, number>();
-  for (const rule of rules) {
-    if (!isUsable(rule)) continue;
-    const key = toCents(rule.price);
-    if ((bucketQty.get(key) ?? 0) >= rule.minQuantity) {
-      percentByPrice.set(key, Math.max(percentByPrice.get(key) ?? 0, clampPercent(rule.discountPercent)));
+  if (universal.length > 0) {
+    // universal mode: best percent whose threshold the whole cart reaches, on every line
+    const total = totalQuantity(lines);
+    const best = universal.reduce(
+      (max, r) => (total >= r.minQuantity ? Math.max(max, clampPercent(r.discountPercent)) : max), 0);
+    percentFor = () => best;
+  } else {
+    // price mode: best qualifying percent for each price bucket
+    const bucketQty = quantityByPrice(lines);
+    const percentByPrice = new Map<number, number>();
+    for (const rule of priceRules(rules)) {
+      const key = toCents(rule.price);
+      if ((bucketQty.get(key) ?? 0) >= rule.minQuantity) {
+        percentByPrice.set(key, Math.max(percentByPrice.get(key) ?? 0, clampPercent(rule.discountPercent)));
+      }
     }
+    percentFor = (line) => percentByPrice.get(toCents(line.unitPrice)) ?? 0;
   }
 
   const priced = lines.map((line) => {
     const subtotalCents = toCents(line.unitPrice) * line.quantity;
-    const percent = percentByPrice.get(toCents(line.unitPrice)) ?? 0;
+    const percent = percentFor(line);
     const discountCents = Math.round((subtotalCents * percent) / 100);
     return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, percent };
   });
