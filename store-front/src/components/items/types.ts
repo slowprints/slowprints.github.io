@@ -47,5 +47,5 @@ export type ItemPhoto = {
 export type ItemCardProps = {
   item: Item;
   lines: ItemLine[]; // this item's sizes, used to show its price
-  photo: ItemPhoto | null; // main photo, if the item has any
+  photos: ItemPhoto[]; // in display order; the first is the main photo (empty if none)
 };

@@ -5,7 +5,7 @@
 }
 
 .item-card:hover,
-.item-card:focus-visible {
+.item-card:focus-within {
   transform: translateY(-2px);
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
 }
@@ -167,4 +167,92 @@
 
 .item-gallery-thumb.selected {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0d6efd;
+}
+
+/* item card title: the card's link (stretched over the whole card) */
+.item-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.item-card-link:focus-visible {
+  outline: none; /* the whole card shows focus instead (below) */
+}
+
+.item-card:has(.item-card-link:focus-visible) {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+/* item card photo carousel */
+.item-card-carousel {
+  position: relative;
+  touch-action: pan-y; /* vertical scrolling still works; sideways swipes change the photo */
+  user-select: none;
+}
+
+.item-card-carousel-btn {
+  position: absolute;
+  top: 50%;
+  z-index: 2; /* above the card's stretched link */
+  transform: translateY(-50%);
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0 0.15rem;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.item-card-carousel-btn.prev {
+  left: 0.4rem;
+}
+
+.item-card-carousel-btn.next {
+  right: 0.4rem;
+}
+
+.item-card:hover .item-card-carousel-btn,
+.item-card-carousel-btn:focus-visible {
+  opacity: 1;
+}
+
+.item-card-carousel-btn:hover,
+.item-card-carousel-btn:focus-visible {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+/* touch screens have no hover: always show the arrows */
+@media (hover: none) {
+  .item-card-carousel-btn {
+    opacity: 0.85;
+  }
+}
+
+.item-card-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.5rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+
+.item-card-dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+.item-card-dots span.active {
+  background: #fff;
 }

@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type TouchEvent } from "react";
 import type { ItemPhoto } from "./types";
+import { usePhotoCarousel } from "./usePhotoCarousel";
 import { siteUrl } from "../../utils/siteUrl";
 
 type ItemGalleryProps = {
@@ -7,34 +7,17 @@ type ItemGalleryProps = {
   itemName: string;
 };
 
-const SWIPE_MIN_PX = 40; // how far a finger must move sideways to count as a swipe
-
 // Item page photos. One photo: just the photo. Several: a carousel with previous/next arrows
 // (wrapping around), swipe on touch screens, left/right arrow keys, a "2 / 4" counter and thumbnails.
 export default function ItemGallery({ photos, itemName }: ItemGalleryProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const touchStartX = useRef<number | null>(null);
+  const { index, go, select, onKeyDown, swipeHandlers } = usePhotoCarousel(photos.length);
 
   if (photos.length === 0) {
     return <div className="item-gallery-main item-photo-placeholder" aria-hidden="true">No photo yet</div>;
   }
 
   const count = photos.length;
-  const index = Math.min(selectedIndex, count - 1);
   const selected = photos[index];
-  const go = (by: number) => setSelectedIndex((index + by + count) % count);
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
-  }
-
-  function onTouchEnd(e: TouchEvent) {
-    if (touchStartX.current === null) return;
-    const moved = e.changedTouches[0].clientX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(moved) >= SWIPE_MIN_PX) go(moved < 0 ? 1 : -1); // swipe left = next photo
-  }
 
   if (count === 1) {
     return (
@@ -53,8 +36,7 @@ export default function ItemGallery({ photos, itemName }: ItemGalleryProps) {
         aria-label={`${itemName} photos`}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        onTouchStart={(e) => (touchStartX.current = e.touches[0].clientX)}
-        onTouchEnd={onTouchEnd}
+        {...swipeHandlers}
       >
         <img
           src={siteUrl(selected.url)}
@@ -77,7 +59,7 @@ export default function ItemGallery({ photos, itemName }: ItemGalleryProps) {
             className={`item-gallery-thumb${i === index ? " selected" : ""}`}
             aria-label={`Show photo ${i + 1} of ${count}`}
             aria-pressed={i === index}
-            onClick={() => setSelectedIndex(i)}
+            onClick={() => select(i)}
           >
             <img src={siteUrl(photo.url)} alt="" loading="lazy" />
           </button>

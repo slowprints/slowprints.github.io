@@ -185,7 +185,7 @@ export default function ItemDetailComponent() {
                   ))}
                   <div className="small">
                     {universalMode
-                      ? "Applies to everything in your cart: mix and match any items"
+                      ? "Quantity discount applies to the same item"
                       : `All items priced ${formatPrice(selectedLine.price)} count together, including other items in your cart`}
                     {inCartCounted > 0 && ` (you have ${inCartCounted} already)`}.
                   </div>
@@ -241,7 +241,7 @@ export default function ItemDetailComponent() {
                 {nextRule && selectedLine && (
                   <div className="small text-success">
                     Add {nextRule.minQuantity - inCartCounted - quantity} more
-                    {universalMode ? " of any item" : ` at ${formatPrice(selectedLine.price)}`} to
+                    {universalMode ? " of the same item" : ` at ${formatPrice(selectedLine.price)}`} to
                     save {formatPercent(nextRule.discountPercent)}.
                   </div>
                 )}

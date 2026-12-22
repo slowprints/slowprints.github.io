@@ -8,7 +8,7 @@ import "./items.css";
 export default function ItemsComponent() {
   const [items, setItems] = useState<Item[]>([]);
   const [linesByItem, setLinesByItem] = useState<Map<number, ItemLine[]>>(new Map());
-  const [mainPhotoByItem, setMainPhotoByItem] = useState<Map<number, ItemPhoto>>(new Map());
+  const [photosByItem, setPhotosByItem] = useState<Map<number, ItemPhoto[]>>(new Map());
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false); // still loading after a few seconds
@@ -28,14 +28,14 @@ export default function ItemsComponent() {
         for (const line of linesResponse.data) {
           grouped.set(line.itemId, [...(grouped.get(line.itemId) ?? []), line]);
         }
-        // photos arrive in display order, so the first one seen per item is its main photo
-        const mainPhotos = new Map<number, ItemPhoto>();
+        // photos arrive in display order (sort_order), so each item's list starts with its main photo
+        const photos = new Map<number, ItemPhoto[]>();
         for (const photo of photosResponse.data) {
-          if (!mainPhotos.has(photo.itemId)) mainPhotos.set(photo.itemId, photo);
+          photos.set(photo.itemId, [...(photos.get(photo.itemId) ?? []), photo]);
         }
         setItems(itemsResponse.data);
         setLinesByItem(grouped);
-        setMainPhotoByItem(mainPhotos);
+        setPhotosByItem(photos);
       })
       .catch((err) => {
         console.log(err);
@@ -70,7 +70,7 @@ export default function ItemsComponent() {
         <div className="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
           {items.map((item) => (
             <div className="col" key={item.id}>
-              <ItemCard item={item} lines={linesByItem.get(item.id) ?? []} photo={mainPhotoByItem.get(item.id) ?? null} />
+              <ItemCard item={item} lines={linesByItem.get(item.id) ?? []} photos={photosByItem.get(item.id) ?? []} />
             </div>
           ))}
         </div>
