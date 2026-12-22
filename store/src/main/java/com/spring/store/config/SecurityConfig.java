@@ -34,6 +34,8 @@ public class SecurityConfig {
 				// Spring's error response (e.g. the 401 for a wrong password). Must be open: otherwise a
 				// failed login is forwarded here, redirected to /login, fails again... in a loop.
 				.requestMatchers("/error").permitAll()
+				// keep-awake check for the uptime pinger (no data, no database)
+				.requestMatchers(HttpMethod.GET, "/ping").permitAll()
 				// H2 database console (dev only): logged-in USER only
 				.requestMatchers("/h2-console/**").hasRole("USER")
 				// Items, ItemLines, ItemPhotos & in-stock colors: READ for USER + GUEST
