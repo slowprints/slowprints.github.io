@@ -98,6 +98,12 @@ export default function ItemDetailComponent() {
     selectedLine && quantityValid
       ? priceLines([...cartLines, { unitPrice: selectedLine.price, quantity }], rules).lines[cartLines.length]
       : null;
+  // percent this quantity would get on its own; if the cart's items push it higher, say so next to the cost
+  const percentAlone =
+    selectedLine && quantityValid
+      ? priceLines([{ unitPrice: selectedLine.price, quantity }], rules).lines[0].percent
+      : 0;
+  const discountFromCart = !!cost && cost.percent > percentAlone && inCartCounted > 0;
   // the next threshold not yet reached, for an "add N more" hint
   const nextRule = quantityValid
     ? matchingRules.find((r) => inCartCounted + quantity < r.minQuantity)
@@ -238,6 +244,11 @@ export default function ItemDetailComponent() {
                     </>
                   )}
                 </p>
+                {discountFromCart && cost && (
+                  <div className="small text-success">
+                    {formatPercent(cost.percent)} off because of the {inCartCounted} in your cart
+                  </div>
+                )}
                 {nextRule && selectedLine && (
                   <div className="small text-success">
                     Add {nextRule.minQuantity - inCartCounted - quantity} more

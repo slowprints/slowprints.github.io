@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { submitCheckout, type CheckoutResponse } from "../../api/CheckoutApiService";
 import ColorSwatch from "../items/ColorSwatch";
@@ -27,13 +27,6 @@ export default function CartComponent() {
   const rules = useDiscountRules();
   // same rules/rounding as the backend, so this total is what checkout will charge
   const priced = priceLines(lines, rules);
-
-  function handleQuantityChange(itemLineId: number, color: (typeof lines)[number]["color"], value: string) {
-    const qty = Number.parseInt(value, 10);
-    if (Number.isInteger(qty) && qty >= 1 && qty <= MAX_QTY) {
-      updateQuantity(itemLineId, color, qty);
-    }
-  }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -119,15 +112,10 @@ export default function CartComponent() {
                   {line.sizeLabel && <div className="small text-muted">{line.sizeLabel}</div>}
                 </td>
                 <td>
-                  <input
-                    type="number"
-                    className="form-control form-control-sm qty-input"
-                    min={1}
-                    max={MAX_QTY}
-                    step={1}
-                    defaultValue={line.quantity}
-                    aria-label={`Quantity of ${line.itemName}`}
-                    onChange={(e) => handleQuantityChange(line.itemLineId, line.color, e.target.value)}
+                  <QuantityInput
+                    quantity={line.quantity}
+                    label={`Quantity of ${line.itemName}`}
+                    onChange={(qty) => updateQuantity(line.itemLineId, line.color, qty)}
                   />
                 </td>
                 <td>
@@ -230,5 +218,40 @@ export default function CartComponent() {
         </button>
       </form>
     </div>
+  );
+}
+
+// Quantity box for one cart line. The box is controlled, so it never shows a different number from the
+// one being priced: an empty or out-of-range entry is marked invalid, and goes back to the cart's
+// quantity when you leave the box.
+function QuantityInput({ quantity, label, onChange }: { quantity: number; label: string; onChange: (qty: number) => void }) {
+  const [draft, setDraft] = useState(String(quantity));
+
+  // follow changes made elsewhere (e.g. more added from the item page)
+  useEffect(() => setDraft(String(quantity)), [quantity]);
+
+  const parsed = Number(draft);
+  const valid = /^\d+$/.test(draft) && parsed >= 1 && parsed <= MAX_QTY;
+
+  return (
+    <>
+      <input
+        type="number"
+        className={`form-control form-control-sm qty-input${valid ? "" : " is-invalid"}`}
+        min={1}
+        max={MAX_QTY}
+        step={1}
+        value={draft}
+        aria-label={label}
+        aria-invalid={!valid}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const qty = Number(e.target.value);
+          if (/^\d+$/.test(e.target.value) && qty >= 1 && qty <= MAX_QTY) onChange(qty);
+        }}
+        onBlur={() => { if (!valid) setDraft(String(quantity)); }}
+      />
+      {!valid && <div className="invalid-feedback">1 to {MAX_QTY}; still priced at {quantity}</div>}
+    </>
   );
 }
