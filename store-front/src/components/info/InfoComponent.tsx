@@ -1,25 +1,37 @@
+import { useEffect, useState } from "react";
+import { retrieveStoreInfo, type StoreInfo } from "../../api/InfoApiService";
 import DiscountTable from "../discount/DiscountTable";
-import "./contact.css";
+import "./info.css";
 
 const EMAIL = "keith.dang11@proton.me";
 const INSTAGRAM = "slow.prints";
 
-// Contact page: email and Instagram, where to find other designs to ask about, and the discount table
-export default function ContactComponent() {
+// Info page: email and Instagram, where to find other designs to ask about, what happens after ordering
+// (texts from the backend's application.properties, shared with the confirmation email) and the discount table
+export default function InfoComponent() {
+  const [info, setInfo] = useState<StoreInfo | null>(null);
+
+  useEffect(() => {
+    // if this fails the page still shows everything else
+    retrieveStoreInfo()
+      .then((response) => setInfo(response.data))
+      .catch((err) => console.log(err));
+  }, []);
+
   return (
-    <div className="container py-5 contact-page">
+    <div className="container py-5 info-page">
       <h1 className="text-center mb-4">Contact Info</h1>
 
-      <ul className="list-unstyled contact-list mx-auto">
+      <ul className="list-unstyled info-list mx-auto">
         <li>
-          <a href={`mailto:${EMAIL}`} className="contact-link">
+          <a href={`mailto:${EMAIL}`} className="info-link">
             <EmailIcon />
             <span className="visually-hidden">Email:</span>
             <span>{EMAIL}</span>
           </a>
         </li>
         <li>
-          <a href={`https://www.instagram.com/${INSTAGRAM}/`} className="contact-link" target="_blank" rel="noopener noreferrer">
+          <a href={`https://www.instagram.com/${INSTAGRAM}/`} className="info-link" target="_blank" rel="noopener noreferrer">
             <InstagramIcon />
             <span className="visually-hidden">Instagram:</span>
             <span>@{INSTAGRAM}</span>
@@ -27,11 +39,21 @@ export default function ContactComponent() {
         </li>
       </ul>
 
-      <p className="text-center text-secondary mx-auto contact-note">
+      <p className="text-center text-secondary mx-auto info-note">
         Looking for a different design? Find one on{" "}
         <a href="https://makerworld.com/" target="_blank" rel="noopener noreferrer">MakerWorld</a>{" "}
         and send the link to the print by email or Instagram.
       </p>
+
+      {info && (
+        <section className="info-section mx-auto text-center" aria-labelledby="after-you-order">
+          <h2 id="after-you-order" className="h4 mb-3">After You Order</h2>
+          <p className="mb-2">{info.nextSteps}</p>
+          <p className="mb-0">
+            {info.payment} <strong className="text-break">{info.paymentEmail}</strong>
+          </p>
+        </section>
+      )}
 
       <DiscountTable />
     </div>

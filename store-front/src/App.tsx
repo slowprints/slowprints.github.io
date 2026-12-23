@@ -6,7 +6,7 @@ import AuthProvider, { useAuth } from "./components/auth/AuthContext";
 import LoginComponent from "./components/auth/LoginComponent";
 import CartProvider from "./components/cart/CartContext";
 import CartComponent from "./components/cart/CartComponent";
-import ContactComponent from "./components/contact/ContactComponent";
+import InfoComponent from "./components/info/InfoComponent";
 import GalleryComponent from "./components/gallery/GalleryComponent";
 import DiscountRulesProvider from "./components/discount/DiscountRulesContext";
 import ItemsComponent from "./components/items/ItemsComponent";
@@ -35,7 +35,9 @@ export default function App() {
               <Route path="/cart" element={<CartComponent />} />
               <Route path="/login" element={<LoginComponent />} />
               <Route path="/gallery" element={<GalleryComponent />} />
-              <Route path="/contact" element={<ContactComponent />} />
+              <Route path="/info" element={<InfoComponent />} />
+              {/* old address of the Info page */}
+              <Route path="/contact" element={<Navigate to="/info" replace />} />
               <Route path="/my-order"element={<MyOrderComponent />} />
               <Route path="/admin/orders" element={<AdminRoute><AdminOrdersComponent /></AdminRoute>} />
               <Route path="*" element={<div className="container py-4">Page not found.</div>} />

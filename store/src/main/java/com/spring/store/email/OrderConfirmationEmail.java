@@ -8,21 +8,23 @@ import java.util.stream.Collectors;
 
 import org.springframework.web.util.HtmlUtils;
 
+import com.spring.store.info.InfoSettings;
 import com.spring.store.orderview.OrderDetails;
 
-// the order confirmation email: a plain-text version and an HTML version of the same content
+// the order confirmation email: a plain-text version and an HTML version of the same content.
+// The "Next Steps" texts come from app.info.* (InfoSettings), shared with the website's Info page.
 public record OrderConfirmationEmail(String to, String subject, String text, String html) {
 
-	public static OrderConfirmationEmail from(OrderDetails order, EmailSettings settings) {
+	public static OrderConfirmationEmail from(OrderDetails order, EmailSettings settings, InfoSettings info) {
 		String firstName = order.customer().firstName() != null ? order.customer().firstName() : "there";
 		String subject = "Your Slow Prints order #" + order.orderId();
 		return new OrderConfirmationEmail(order.customer().email(), subject,
-			text(order, firstName, settings), html(order, firstName, settings));
+			text(order, firstName, settings, info), html(order, firstName, settings, info));
 	}
 
 	/* ---------- plain text ---------- */
 
-	private static String text(OrderDetails order, String firstName, EmailSettings settings) {
+	private static String text(OrderDetails order, String firstName, EmailSettings settings, InfoSettings info) {
 		StringBuilder b = new StringBuilder();
 		b.append("Hello ").append(firstName).append(",\n\n");
 		b.append("Thank you for shopping at Slow Prints. Here is your order summary.\n\n");
@@ -47,15 +49,15 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 			b.append("Your note: ").append(order.description()).append("\n\n");
 		}
 		b.append("Next Steps\n");
-		b.append("Keith will process the order and email you on expected delivery date.\n");
-		b.append("You can pay upon delivery either through cash or e-transfer: ").append(settings.paymentEmail()).append("\n\n");
+		b.append(info.nextSteps()).append("\n");
+		b.append(info.payment()).append(" ").append(settings.paymentEmail()).append("\n\n");
 		b.append("Cheers,\nKeith\n");
 		return b.toString();
 	}
 
 	/* ---------- HTML (every value from the order is escaped) ---------- */
 
-	private static String html(OrderDetails order, String firstName, EmailSettings settings) {
+	private static String html(OrderDetails order, String firstName, EmailSettings settings, InfoSettings info) {
 		StringBuilder rows = new StringBuilder();
 		for (OrderDetails.Line line : order.lines()) {
 			String discount = line.discountAmount().signum() > 0
@@ -93,14 +95,14 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 			</table>
 			%s%s
 			<h3 style="font-size:16px;margin:20px 0 6px">Next Steps</h3>
-			<p style="margin:0 0 6px">Keith will process the order and email you on expected delivery date.</p>
-			<p style="margin:0 0 16px">You can pay upon delivery either through cash or e-transfer: <strong>%s</strong></p>
+			<p style="margin:0 0 6px">%s</p>
+			<p style="margin:0 0 16px">%s <strong>%s</strong></p>
 			<p style="margin:0">Cheers,<br>Keith</p>
 			</div>
 			</body></html>
 			""".formatted(esc(firstName), order.orderId(),
 				th("Item", "left"), th("Qty", "center"), th("Price", "right"),
-				rows, totals, address, note, esc(settings.paymentEmail()));
+				rows, totals, address, note, esc(info.nextSteps()), esc(info.payment()), esc(settings.paymentEmail()));
 	}
 
 	private static String th(String label, String align) {

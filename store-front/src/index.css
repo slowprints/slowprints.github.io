@@ -15,7 +15,7 @@
   white-space: nowrap;
 }
 
-/* phones: tighter header so the logo, Gallery, Contact, Log in and Cart fit on one line */
+/* phones: tighter header so the logo, Gallery, Info, Log in and Cart fit on one line */
 @media (max-width: 420px) {
   .site-header .container {
     padding-left: 0.5rem;

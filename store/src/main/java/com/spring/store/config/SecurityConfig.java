@@ -36,6 +36,8 @@ public class SecurityConfig {
 				.requestMatchers("/error").permitAll()
 				// keep-awake check for the uptime pinger (no data, no database)
 				.requestMatchers(HttpMethod.GET, "/ping").permitAll()
+				// store info texts for the website's Info page (public)
+				.requestMatchers(HttpMethod.GET, "/info").permitAll()
 				// H2 database console (dev only): logged-in USER only
 				.requestMatchers("/h2-console/**").hasRole("USER")
 				// Items, ItemLines, ItemPhotos & in-stock colors: READ for USER + GUEST

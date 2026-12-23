@@ -1,14 +1,14 @@
-.contact-list {
+.info-list {
   width: fit-content;
   max-width: 100%;
   font-size: 1.15rem;
 }
 
-.contact-list li + li {
+.info-list li + li {
   margin-top: 0.9rem;
 }
 
-.contact-link {
+.info-link {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
@@ -17,17 +17,22 @@
   overflow-wrap: anywhere;
 }
 
-.contact-link:hover,
-.contact-link:focus-visible {
+.info-link:hover,
+.info-link:focus-visible {
   color: var(--bs-link-color);
   text-decoration: underline;
 }
 
-.contact-link svg {
+.info-link svg {
   flex-shrink: 0;
 }
 
-.contact-note {
+.info-note {
   max-width: 32rem;
   margin-top: 2rem;
+}
+
+.info-section {
+  max-width: 32rem;
+  margin-top: 2.5rem;
 }

@@ -22,6 +22,7 @@ import com.spring.store.checkout.CheckoutRequest;
 import com.spring.store.checkout.CheckoutResponse;
 import com.spring.store.checkout.CheckoutService;
 import com.spring.store.items.Color;
+import com.spring.store.info.InfoSettings;
 import com.spring.store.orderview.OrderDetails;
 import com.spring.store.orderview.OrderViewService;
 
@@ -122,12 +123,17 @@ class OrderConfirmationEmailTests {
 			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co", null, null);
 
-		OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings);
+		InfoSettings info = new InfoSettings("Next <steps>", "Pay & go:");
+
+		OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings, info);
 
 		assertFalse(email.html().contains("<script>"), email.html());
 		assertTrue(email.html().contains("&lt;script&gt;"), email.html());
 		assertTrue(email.html().contains("&lt;b&gt;1 Main St&lt;/b&gt;"), email.html());
 		assertTrue(email.html().contains("&lt;i&gt;note&lt;/i&gt;"), email.html());
+		assertTrue(email.html().contains("Next &lt;steps&gt;"), email.html());
+		assertTrue(email.html().contains("Pay &amp; go: <strong>pay@b.co</strong>"), email.html());
+		assertTrue(email.text().contains("Next <steps>\nPay & go: pay@b.co\n"), email.text());
 	}
 
 	// the decoded content of the first part with this content type

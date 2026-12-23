@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.spring.store.info.InfoSettings;
 import com.spring.store.orderview.OrderDetails;
 import com.spring.store.orderview.OrderViewService;
 
@@ -21,12 +22,14 @@ public class OrderConfirmationListener {
 
 	private final OrderViewService orderViewService;
 	private final EmailSettings settings;
+	private final InfoSettings info;
 	private final EmailTransport transport;
 
 	public OrderConfirmationListener(OrderViewService orderViewService, EmailSettings settings,
-			EmailTransport transport) {
+			InfoSettings info, EmailTransport transport) {
 		this.orderViewService = orderViewService;
 		this.settings = settings;
+		this.info = info;
 		this.transport = transport;
 	}
 
@@ -39,7 +42,7 @@ public class OrderConfirmationListener {
 				log.warn("Order #{} has no customer email; confirmation not sent", event.orderId());
 				return;
 			}
-			OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings);
+			OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings, info);
 
 			if (!settings.enabled()) {
 				log.info("Email sending is off (app.mail.enabled=false). Order #{} confirmation would go to {}:\n{}",
