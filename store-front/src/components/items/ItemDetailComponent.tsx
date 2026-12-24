@@ -5,6 +5,7 @@ import { retrieveItem, retrieveItemLines, retrieveItemPhotos } from "../../api/I
 import { useCart } from "../cart/CartContext";
 import ColorSwatch from "./ColorSwatch";
 import ItemGallery from "./ItemGallery";
+import { lineColorsText } from "./LineColors";
 import { colorLabel, sortColors } from "./colors";
 import { formatCents, formatPrice, toCents } from "../../utils/money";
 import { formatPercent, priceLines, quantityByPrice, rulesForPrice, totalQuantity, universalRules } from "../../utils/pricing";
@@ -13,6 +14,8 @@ import type { Color, Item, ItemLine, ItemPhoto } from "./types";
 
 const MIN_QTY = 1;
 const MAX_QTY = 999;
+const MAX_CUSTOM_TEXT = 500; // same limits as CheckoutService
+const MAX_SET_TEXT = 500;
 
 const sizeText = (line: ItemLine) =>
   `Size ${line.size} · ${line.length} × ${line.width}${line.height ? ` × ${line.height}` : ""}`;
@@ -41,7 +44,11 @@ export default function ItemDetailComponent() {
 
   const [selectedLineId, setSelectedLineId] = useState<number | null>(null);
   const [quantityInput, setQuantityInput] = useState<string>("1"); // string so the box can be cleared while typing
-  const [color, setColor] = useState<Color | null>(null);
+  const [color, setColor] = useState<Color | null>(null); // the only colour, or the base colour
+  const [topColor, setTopColor] = useState<Color | null>(null); // dual-colour items only
+  const [customText, setCustomText] = useState<string>(""); // custom items: what the customer wants made
+  const [asSet, setAsSet] = useState<boolean>(false); // items with sets: order as a set
+  const [setText, setSetText] = useState<string>(""); // what the set should include
   const [addedMessage, setAddedMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,6 +56,10 @@ export default function ItemDetailComponent() {
     setLoading(true);
     setError(null);
     setColor(null);
+    setTopColor(null);
+    setCustomText("");
+    setAsSet(false);
+    setSetText("");
     setQuantityInput("1");
     setAddedMessage(null);
 
@@ -70,6 +81,8 @@ export default function ItemDetailComponent() {
         // defaults: first size, quantity 1 (set above), first color -> "Add to cart" works right away
         setSelectedLineId(sorted[0]?.itemLineId ?? null);
         setColor(offered[0] ?? null);
+        // dual colour: start with two different colours so the two layers are visible
+        if (itemResponse.data.dualColour) setTopColor(offered[1] ?? offered[0] ?? null);
       })
       .catch((err) => {
         console.log(err);
@@ -81,7 +94,10 @@ export default function ItemDetailComponent() {
   const selectedLine = lines.find((l) => l.itemLineId === selectedLineId) ?? null;
   const quantity = Number.parseInt(quantityInput, 10);
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
-  const canAdd = !!selectedLine && quantityValid && !!color;
+  const dualColour = !!item?.dualColour;
+  const needsDescription = !!item?.custom;
+  const descriptionMissing = needsDescription && customText.trim() === "";
+  const canAdd = !!selectedLine && quantityValid && !!color && (!dualColour || !!topColor) && !descriptionMissing;
 
   // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
   // size's price; plus how many already in the cart count towards them
@@ -110,7 +126,9 @@ export default function ItemDetailComponent() {
     : undefined;
 
   function handleAddToCart() {
-    if (!item || !selectedLine || !color || !quantityValid) return;
+    if (!item || !selectedLine || !color || !quantityValid || !canAdd) return;
+    const lineTopColor = dualColour ? topColor : null;
+    const set = item.hasSet && asSet;
     addToCart({
       itemLineId: selectedLine.itemLineId,
       itemId: item.id,
@@ -119,8 +137,14 @@ export default function ItemDetailComponent() {
       unitPrice: selectedLine.price,
       quantity,
       color,
+      topColor: lineTopColor,
+      customText: needsDescription ? customText.trim() : null,
+      set,
+      setText: set ? setText.trim() || null : null,
     });
-    setAddedMessage(`Added ${quantity} × ${item.name} (${colorLabel(color)}) to your cart.`);
+    setAddedMessage(
+      `Added ${quantity} × ${item.name}${set ? " as a set" : ""} (${lineColorsText(color, lineTopColor)}) to your cart.`,
+    );
   }
 
   return (
@@ -214,21 +238,75 @@ export default function ItemDetailComponent() {
                 <div className="invalid-feedback">Enter a whole number from {MIN_QTY} to {MAX_QTY}.</div>
               </div>
 
-              {/* Color */}
-              <div className="mb-3">
-                <div className="form-label">
-                  <span className="fw-semibold">Color:</span> {color ? colorLabel(color) : "none selected"}
-                </div>
-                {colors.length === 0 ? (
+              {/* Color: one picker, or base + top colour for dual-colour items */}
+              {colors.length === 0 ? (
+                <div className="mb-3">
+                  <div className="form-label fw-semibold">Color</div>
                   <p className="text-muted">No colors available for this item yet.</p>
-                ) : (
-                  <div className="d-flex flex-wrap gap-2" role="group" aria-label="Color">
-                    {colors.map((c) => (
-                      <ColorSwatch key={c} color={c} selected={c === color} onSelect={setColor} />
-                    ))}
+                </div>
+              ) : dualColour ? (
+                <>
+                  <ColorPicker label="Base colour" hint="bottom layer" colors={colors} value={color} onChange={setColor} />
+                  <ColorPicker label="Top colour" hint="top layer" colors={colors} value={topColor} onChange={setTopColor} />
+                </>
+              ) : (
+                <ColorPicker label="Color" colors={colors} value={color} onChange={setColor} />
+              )}
+
+              {/* Custom items: the customer describes what they'd like made */}
+              {needsDescription && (
+                <div className="mb-3">
+                  <label htmlFor="customText" className="form-label fw-semibold">Describe your {item.name}</label>
+                  <textarea
+                    id="customText"
+                    className="form-control item-text-input"
+                    rows={3}
+                    maxLength={MAX_CUSTOM_TEXT}
+                    required
+                    placeholder="What should it say or show? Any details like size, wording or style."
+                    value={customText}
+                    onChange={(e) => setCustomText(e.target.value)}
+                  />
+                  <div className="form-text">
+                    {customText.length > MAX_CUSTOM_TEXT - 100
+                      ? `${MAX_CUSTOM_TEXT - customText.length} characters left`
+                      : "Needed before adding to cart."}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* Items that come in sets: order as a set, and say what it should include */}
+              {item.hasSet && (
+                <div className="item-set-box mb-3">
+                  <div className="fw-semibold mb-1">Sets</div>
+                  <div className="form-check">
+                    <input
+                      id="asSet"
+                      type="checkbox"
+                      className="form-check-input"
+                      checked={asSet}
+                      onChange={(e) => setAsSet(e.target.checked)}
+                    />
+                    <label htmlFor="asSet" className="form-check-label">Order as a set</label>
+                  </div>
+                  {asSet && (
+                    <div className="mt-2">
+                      <label htmlFor="setText" className="form-label small mb-1">
+                        What should the set include? <span className="text-muted">(optional)</span>
+                      </label>
+                      <textarea
+                        id="setText"
+                        className="form-control item-text-input"
+                        rows={2}
+                        maxLength={MAX_SET_TEXT}
+                        placeholder="e.g. one of each colour, or 2 black + 3 white"
+                        value={setText}
+                        onChange={(e) => setSetText(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Cost = quantity x price, minus any quantity discount */}
               <div className="mb-3">
@@ -262,6 +340,7 @@ export default function ItemDetailComponent() {
                 Add to cart
               </button>
               {!color && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
+              {color && descriptionMissing && <span className="ms-3 text-muted">Describe your {item.name} first</span>}
 
               {addedMessage && (
                 <div className="alert alert-success mt-3 d-flex flex-wrap gap-2 align-items-center" role="status">
@@ -274,6 +353,29 @@ export default function ItemDetailComponent() {
         </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// a row of colour swatches with a label showing the chosen colour
+function ColorPicker({ label, hint, colors, value, onChange }: {
+  label: string;
+  hint?: string; // e.g. "bottom layer"
+  colors: Color[];
+  value: Color | null;
+  onChange: (color: Color) => void;
+}) {
+  return (
+    <div className="mb-3">
+      <div className="form-label">
+        <span className="fw-semibold">{label}:</span> {value ? colorLabel(value) : "none selected"}
+        {hint && <span className="text-muted small"> ({hint})</span>}
+      </div>
+      <div className="d-flex flex-wrap gap-2" role="group" aria-label={label}>
+        {colors.map((c) => (
+          <ColorSwatch key={c} color={c} selected={c === value} onSelect={onChange} />
+        ))}
+      </div>
     </div>
   );
 }

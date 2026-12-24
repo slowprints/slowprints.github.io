@@ -256,3 +256,23 @@
 .item-card-dots span.active {
   background: #fff;
 }
+
+/* customer-written notes on cart/order lines (descriptions, set details): keep long text inside the cell */
+.line-note {
+  max-width: 22rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* item page: description / set note boxes */
+.item-text-input {
+  max-width: 32rem;
+}
+
+.item-set-box {
+  max-width: 32rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-tertiary-bg);
+}

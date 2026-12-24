@@ -122,8 +122,9 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 
 	/* ---------- formatting ---------- */
 
-	// "Cup Holder (Size 2, Black) - engraving: "Luffy" (script)"
-	static String describe(OrderDetails.Line line) {
+	// "Cup Holder (Size 2, Black) - description: "Luffy" (script)";
+	// dual colour: "Bookmark (Black base, White top)"; sets: "... - as a set: "one of each colour""
+	public static String describe(OrderDetails.Line line) {
 		StringBuilder d = new StringBuilder(titleCase(line.itemName()));
 		StringBuilder details = new StringBuilder();
 		if (line.multipleSizes() && line.size() != null) {
@@ -132,11 +133,18 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 		if (line.color() != null) {
 			if (details.length() > 0) details.append(", ");
 			details.append(label(line.color().name()));
+			if (line.topColor() != null) {
+				details.append(" base, ").append(label(line.topColor().name()).toLowerCase(Locale.ROOT)).append(" top");
+			}
 		}
 		if (details.length() > 0) d.append(" (").append(details).append(")");
 		if (line.customText() != null && !line.customText().isBlank()) {
-			d.append(" - engraving: \"").append(line.customText()).append("\"");
+			d.append(" - description: \"").append(line.customText()).append("\"");
 			if (line.customFont() != null) d.append(" (").append(label(line.customFont().name()).toLowerCase(Locale.ROOT)).append(")");
+		}
+		if (line.set()) {
+			d.append(" - as a set");
+			if (line.setText() != null && !line.setText().isBlank()) d.append(": \"").append(line.setText()).append("\"");
 		}
 		return d.toString();
 	}

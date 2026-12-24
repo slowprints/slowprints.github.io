@@ -22,6 +22,8 @@ export type Item = {
   custom: boolean;
   description: string | null; // shown on the item page; null until written
   colors: Color[]; // colors this item can be ordered in
+  hasSet: boolean; // item page offers "order as a set"
+  dualColour: boolean; // ordered in two colours: a base (bottom layer) and a top colour
 };
 
 // mirrors com.spring.store.itemline.ItemLine: one size of an item, with its price

@@ -10,7 +10,15 @@ export type CheckoutRequest = {
   streetAddress: string; // delivery address
   email: string;
   description: string | null; // optional note from the customer
-  lines: { itemLineId: number; quantity: number; color: Color }[];
+  lines: {
+    itemLineId: number;
+    quantity: number;
+    color: Color; // the only colour, or the base colour of a dual-colour item
+    topColor: Color | null; // dual-colour items only
+    customText: string | null; // the customer's description; custom items only
+    set: boolean; // ordered as a set; items that offer sets only
+    setText: string | null; // what the set should include
+  }[];
 };
 
 // mirrors com.spring.store.checkout.CheckoutResponse (totals include quantity discounts)

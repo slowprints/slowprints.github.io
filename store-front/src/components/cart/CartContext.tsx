@@ -11,15 +11,20 @@ export type CartLine = {
   sizeLabel: string | null; // e.g. "Size 2"; null when the item only comes in one size
   unitPrice: number;
   quantity: number;
-  color: Color;
+  color: Color; // the only colour, or the base colour of a dual-colour item
+  // optional so carts saved before these existed still load
+  topColor?: Color | null; // dual-colour items only
+  customText?: string | null; // the customer's description of a custom item
+  set?: boolean; // ordered as a set
+  setText?: string | null; // what the set should include
 };
 
 type CartContextType = {
   lines: CartLine[];
   lineCount: number; // number of lines, not total quantity: 3 bookmarks + 2 cups = 2 (header badge)
   addToCart: (line: CartLine) => void;
-  updateQuantity: (itemLineId: number, color: Color, quantity: number) => void;
-  removeLine: (itemLineId: number, color: Color) => void;
+  updateQuantity: (key: string, quantity: number) => void;
+  removeLine: (key: string) => void;
   clearCart: () => void;
 };
 
@@ -45,8 +50,16 @@ function saveCart(lines: CartLine[]) {
   }
 }
 
-const sameLine = (line: CartLine, itemLineId: number, color: Color) =>
-  line.itemLineId === itemLineId && line.color === color;
+// lines with the same size, colours, description and set choice are merged; anything different is its own row
+export const lineKey = (line: CartLine) =>
+  JSON.stringify([
+    line.itemLineId,
+    line.color,
+    line.topColor ?? null,
+    line.customText ?? null,
+    !!line.set,
+    line.set ? line.setText ?? null : null,
+  ]);
 
 /* ---------- Context ---------- */
 
@@ -65,10 +78,11 @@ export default function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => saveCart(lines), [lines]);
 
-  // same size + same color already in the cart -> just add to its quantity
+  // same line already in the cart -> just add to its quantity
   function addToCart(newLine: CartLine) {
+    const key = lineKey(newLine);
     setLines((current) => {
-      const existing = current.find((l) => sameLine(l, newLine.itemLineId, newLine.color));
+      const existing = current.find((l) => lineKey(l) === key);
       if (!existing) return [...current, newLine];
       return current.map((l) =>
         l === existing ? { ...l, quantity: l.quantity + newLine.quantity } : l
@@ -76,14 +90,12 @@ export default function CartProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function updateQuantity(itemLineId: number, color: Color, quantity: number) {
-    setLines((current) =>
-      current.map((l) => (sameLine(l, itemLineId, color) ? { ...l, quantity } : l))
-    );
+  function updateQuantity(key: string, quantity: number) {
+    setLines((current) => current.map((l) => (lineKey(l) === key ? { ...l, quantity } : l)));
   }
 
-  function removeLine(itemLineId: number, color: Color) {
-    setLines((current) => current.filter((l) => !sameLine(l, itemLineId, color)));
+  function removeLine(key: string) {
+    setLines((current) => current.filter((l) => lineKey(l) !== key));
   }
 
   function clearCart() {

@@ -40,11 +40,12 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/info").permitAll()
 				// H2 database console (dev only): logged-in USER only
 				.requestMatchers("/h2-console/**").hasRole("USER")
-				// Items, ItemLines, ItemPhotos & in-stock colors: READ for USER + GUEST
+				// Items, ItemLines, ItemPhotos, in-stock colors & Gallery links: READ for USER + GUEST
 				.requestMatchers(HttpMethod.GET, "/item", "/item/**",
 												 "/itemline", "/itemline/**",
 												 "/itemphoto", "/itemphoto/**",
-												 "/colors").hasAnyRole("USER", "GUEST")
+												 "/colors",
+												 "/instagram", "/youtube").hasAnyRole("USER", "GUEST")
 				// Items, ItemLines & ItemPhotos: WRITE for USER only
 				.requestMatchers(HttpMethod.POST,   "/item", "/itemline", "/itemphoto").hasRole("USER")
 				.requestMatchers(HttpMethod.PUT,    "/item/**", "/itemline/**", "/itemphoto/**").hasRole("USER")

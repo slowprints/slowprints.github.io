@@ -1,5 +1,6 @@
 package com.spring.store.checkout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +42,8 @@ public class CheckoutService {
 	private static final int MAX_ADDRESS = 255;
 	private static final int MAX_QUANTITY = 999;
 	private static final int MAX_DESCRIPTION = 1000;
+	private static final int MAX_CUSTOM_TEXT = 500;
+	private static final int MAX_SET_TEXT = 500;
 
 	private final CustomerRepository customerRepository;
 	private final OrderRepository orderRepository;
@@ -85,7 +88,7 @@ public class CheckoutService {
 		if (lines == null || lines.isEmpty()) {
 			throw badRequest("Cart is empty");
 		}
-		validateLines(lines);
+		List<OrderLineValues> values = validateLines(lines);
 
 		// returning customer (same email) -> reuse their row and refresh their name
 		Customer customer = customerRepository.findByEmailIgnoreCase(email)
@@ -98,9 +101,9 @@ public class CheckoutService {
 		newOrder.setDescription(description);
 		Order order = orderRepository.save(newOrder);
 
-		for (CheckoutRequest.Line line : lines) {
-			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), line.itemLineId(),
-				line.quantity(), line.color(), null, null));
+		for (OrderLineValues v : values) {
+			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), v.line().itemLineId(),
+				v.line().quantity(), v.line().color(), v.topColor(), v.customText(), null, v.set(), v.setText()));
 		}
 
 		// the confirmation email goes out only after this transaction commits (see OrderConfirmationListener)
@@ -111,9 +114,15 @@ public class CheckoutService {
 			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal(), emailSettings.enabled());
 	}
 
+	// a cart line after validation, with the optional fields cleaned up (blank -> null, ignored when not allowed)
+	private record OrderLineValues(CheckoutRequest.Line line, Color topColor, String customText, boolean set,
+			String setText) {
+	}
+
 	// every line must reference a real item line, a sane quantity, and a color that's offered:
-	// an in-stock color from the colors table, or (with app.colors.per-item=true) one of the item's own colors
-	private void validateLines(List<CheckoutRequest.Line> lines) {
+	// an in-stock color from the colors table, or (with app.colors.per-item=true) one of the item's own colors.
+	// Dual-colour items need a top colour too; custom items need the customer's description.
+	private List<OrderLineValues> validateLines(List<CheckoutRequest.Line> lines) {
 		Set<Integer> itemLineIds = lines.stream()
 			.map(CheckoutRequest.Line::itemLineId)
 			.collect(Collectors.toSet());
@@ -127,6 +136,7 @@ public class CheckoutService {
 		Set<Color> inStock = colorSettings.perItem() ? Set.of()
 			: stockColorRepository.findByAvailableTrue().stream().map(StockColor::getColor).collect(Collectors.toSet());
 
+		List<OrderLineValues> values = new ArrayList<>();
 		for (CheckoutRequest.Line line : lines) {
 			ItemLine itemLine = itemLines.get(line.itemLineId());
 			if (itemLine == null) {
@@ -146,7 +156,29 @@ public class CheckoutService {
 			if (!offered.contains(line.color())) {
 				throw badRequest(item.getName() + " is not available in " + line.color());
 			}
+
+			Color topColor = null;
+			if (item.isBDualColour()) {
+				if (line.topColor() == null) {
+					throw badRequest("Pick a top colour for " + item.getName());
+				}
+				if (!offered.contains(line.topColor())) {
+					throw badRequest(item.getName() + " is not available in " + line.topColor());
+				}
+				topColor = line.topColor();
+			}
+
+			String customText = null;
+			if (item.isCustom()) {
+				customText = requireText(line.customText(), "A description of your " + item.getName(), MAX_CUSTOM_TEXT);
+			}
+
+			boolean set = item.isBHasSet() && line.set();
+			String setText = set ? optionalText(line.setText(), "Set details", MAX_SET_TEXT) : null;
+
+			values.add(new OrderLineValues(line, topColor, customText, set, setText));
 		}
+		return values;
 	}
 
 	private String requireText(String value, String field, int maxLength) {

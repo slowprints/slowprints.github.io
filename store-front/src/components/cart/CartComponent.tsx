@@ -1,12 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { submitCheckout, type CheckoutResponse } from "../../api/CheckoutApiService";
-import ColorSwatch from "../items/ColorSwatch";
-import { colorLabel } from "../items/colors";
+import LineColors, { lineColorsText } from "../items/LineColors";
 import { formatCents, formatPrice } from "../../utils/money";
 import { formatPercent, priceLines } from "../../utils/pricing";
 import { useDiscountRules } from "../discount/DiscountRulesContext";
-import { useCart } from "./CartContext";
+import { lineKey, useCart } from "./CartContext";
 
 const MAX_QTY = 999;
 const MAX_DESCRIPTION = 1000;
@@ -40,7 +39,15 @@ export default function CartComponent() {
       streetAddress: streetAddress.trim(),
       email: email.trim(),
       description: description.trim() || null,
-      lines: lines.map((l) => ({ itemLineId: l.itemLineId, quantity: l.quantity, color: l.color })),
+      lines: lines.map((l) => ({
+        itemLineId: l.itemLineId,
+        quantity: l.quantity,
+        color: l.color,
+        topColor: l.topColor ?? null,
+        customText: l.customText ?? null,
+        set: !!l.set,
+        setText: l.set ? l.setText ?? null : null,
+      })),
     })
       .then((response) => {
         setPlacedOrder(response.data);
@@ -106,23 +113,26 @@ export default function CartComponent() {
           </thead>
           <tbody>
             {lines.map((line, index) => (
-              <tr key={`${line.itemLineId}-${line.color}`}>
+              <tr key={lineKey(line)}>
                 <td>
                   <Link to={`/items/${line.itemId}`} className="text-capitalize">{line.itemName}</Link>
                   {line.sizeLabel && <div className="small text-muted">{line.sizeLabel}</div>}
+                  {line.customText && <div className="small text-muted line-note">Description: “{line.customText}”</div>}
+                  {line.set && (
+                    <div className="small text-muted line-note">
+                      As a set{line.setText && `: “${line.setText}”`}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <QuantityInput
                     quantity={line.quantity}
                     label={`Quantity of ${line.itemName}`}
-                    onChange={(qty) => updateQuantity(line.itemLineId, line.color, qty)}
+                    onChange={(qty) => updateQuantity(lineKey(line), qty)}
                   />
                 </td>
                 <td>
-                  <span className="d-inline-flex align-items-center gap-2">
-                    <ColorSwatch color={line.color} size={20} />
-                    {colorLabel(line.color)}
-                  </span>
+                  <LineColors color={line.color} topColor={line.topColor} />
                 </td>
                 <td className="text-end">
                   {priced.lines[index].discountCents > 0 ? (
@@ -140,8 +150,8 @@ export default function CartComponent() {
                   <button
                     type="button"
                     className="btn btn-sm btn-outline-danger"
-                    onClick={() => removeLine(line.itemLineId, line.color)}
-                    aria-label={`Remove ${line.itemName} (${colorLabel(line.color)})`}
+                    onClick={() => removeLine(lineKey(line))}
+                    aria-label={`Remove ${line.itemName} (${lineColorsText(line.color, line.topColor)})`}
                   >
                     Remove
                   </button>

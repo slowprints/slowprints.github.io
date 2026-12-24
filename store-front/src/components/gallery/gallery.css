@@ -127,3 +127,52 @@
 .gallery-viewer-next {
   right: 1rem;
 }
+
+/* section headings: Photos, Instagram, YouTube */
+.gallery-section-title {
+  margin: 2.5rem 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* embedded Instagram posts / YouTube videos */
+.gallery-embed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.gallery-embed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.gallery-embed iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--bs-tertiary-bg);
+}
+
+/* Instagram's embed page doesn't resize itself without their script, so give it room for photo + header */
+.gallery-embed-instagram iframe {
+  height: 560px;
+}
+
+.gallery-video {
+  aspect-ratio: 16 / 9;
+}
+
+/* Shorts are portrait */
+.gallery-video-vertical {
+  aspect-ratio: 9 / 16;
+  max-width: 360px;
+}
+
+.gallery-video iframe {
+  height: 100%;
+}

@@ -1,6 +1,5 @@
 import type { OrderDetails } from "../../api/OrderApiService";
-import ColorSwatch from "../items/ColorSwatch";
-import { colorLabel } from "../items/colors";
+import LineColors from "../items/LineColors";
 import { formatPrice } from "../../utils/money";
 import { formatPercent } from "../../utils/pricing";
 
@@ -31,18 +30,20 @@ export default function OrderLinesTable({ order }: { order: OrderDetails }) {
                   <div className="small text-muted">Size {line.size}</div>
                 )}
                 {line.customText && (
-                  <div className="small text-muted">
-                    Engraving: “{line.customText}”{line.customFont && ` (${line.customFont.toLowerCase().replaceAll("_", " ")})`}
+                  <div className="small text-muted line-note">
+                    Description: “{line.customText}”{line.customFont && ` (${line.customFont.toLowerCase().replaceAll("_", " ")})`}
+                  </div>
+                )}
+                {line.set && (
+                  <div className="small text-muted line-note">
+                    As a set{line.setText && `: “${line.setText}”`}
                   </div>
                 )}
               </td>
               <td>{line.quantity}</td>
               <td>
                 {line.color ? (
-                  <span className="d-inline-flex align-items-center gap-2">
-                    <ColorSwatch color={line.color} size={18} />
-                    {colorLabel(line.color)}
-                  </span>
+                  <LineColors color={line.color} topColor={line.topColor} size={18} />
                 ) : (
                   "—"
                 )}

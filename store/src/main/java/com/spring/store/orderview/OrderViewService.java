@@ -121,7 +121,8 @@ public class OrderViewService {
 				item != null ? item.getName() : "Unknown item (line " + line.getItemLineId() + ")",
 				itemLine != null ? itemLine.getSize() : null,
 				itemLine != null && multipleSizes.getOrDefault(itemLine.getItemId(), false),
-				line.getQuantity(), line.getColor(), line.getCustomText(), line.getCustomFont(),
+				line.getQuantity(), line.getColor(), line.getTopColor(), line.getCustomText(), line.getCustomFont(),
+				line.isBSet(), line.getSetText(),
 				price.unitPrice(), price.lineSubtotal(), price.discountPercent(),
 				price.discountAmount(), price.lineTotal()));
 		}

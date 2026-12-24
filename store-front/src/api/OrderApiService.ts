@@ -11,9 +11,12 @@ export type OrderDetailsLine = {
   size: number | null;
   multipleSizes: boolean; // show "Size N" only when the item comes in several sizes
   quantity: number;
-  color: Color | null;
-  customText: string | null;
+  color: Color | null; // the only colour, or the base colour of a dual-colour item
+  topColor: Color | null; // dual-colour items only
+  customText: string | null; // the customer's description of a custom item
   customFont: string | null;
+  set: boolean; // ordered as a set
+  setText: string | null; // what the set should include
   unitPrice: number;
   lineSubtotal: number;
   discountPercent: number;

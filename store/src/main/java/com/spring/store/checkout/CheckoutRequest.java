@@ -13,8 +13,16 @@ public record CheckoutRequest(
 		String description, // optional note from the customer; may be null
 		List<Line> lines) {
 
-	// one cart row; the unit price is looked up server-side from itemLineId, never trusted from the client
-	public record Line(int itemLineId, int quantity, Color color) {
+	// one cart row; the unit price is looked up server-side from itemLineId, never trusted from the client.
+	// color: the only colour, or the base colour of a dual-colour item; topColor: dual-colour items only.
+	// customText: the customer's description (custom items only). set/setText: items that offer sets only.
+	public record Line(int itemLineId, int quantity, Color color, Color topColor,
+			String customText, boolean set, String setText) {
+
+		public Line(int itemLineId, int quantity, Color color) {
+			this(itemLineId, quantity, color, null, null, false, null);
+		}
+
 	}
 
 }

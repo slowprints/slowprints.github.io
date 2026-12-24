@@ -30,9 +30,12 @@ public record OrderDetails(
 			Integer size,
 			boolean multipleSizes, // true when the item comes in more than one size (show "Size N")
 			int quantity,
-			Color color,
-			String customText,
+			Color color, // the only colour, or the base colour of a dual-colour item
+			Color topColor, // dual-colour items only; null otherwise
+			String customText, // the customer's description of a custom item
 			Font customFont,
+			boolean set, // ordered as a set
+			String setText, // what the set should include; may be null
 			BigDecimal unitPrice,
 			BigDecimal lineSubtotal,
 			double discountPercent,
