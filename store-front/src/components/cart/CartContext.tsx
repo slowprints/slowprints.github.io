@@ -11,7 +11,7 @@ export type CartLine = {
   sizeLabel: string | null; // e.g. "Size 2"; null when the item only comes in one size
   unitPrice: number;
   quantity: number;
-  color: Color; // the only colour, or the base colour of a dual-colour item
+  color: Color | null; // the only colour, or the base colour of a dual-colour item; null for no-colour items
   // optional so carts saved before these existed still load
   topColor?: Color | null; // dual-colour items only
   customText?: string | null; // the customer's description of a custom item

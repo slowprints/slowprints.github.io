@@ -24,6 +24,7 @@ export type Item = {
   colors: Color[]; // colors this item can be ordered in
   hasSet: boolean; // item page offers "order as a set"
   dualColour: boolean; // ordered in two colours: a base (bottom layer) and a top colour
+  noColour: boolean; // colour doesn't apply: no picker, ordered without a colour (wins over dualColour)
 };
 
 // mirrors com.spring.store.itemline.ItemLine: one size of an item, with its price

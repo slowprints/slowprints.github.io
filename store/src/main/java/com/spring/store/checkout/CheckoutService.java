@@ -103,7 +103,7 @@ public class CheckoutService {
 
 		for (OrderLineValues v : values) {
 			orderItemsLineRepository.save(new OrderItemsLine(order.getId(), v.line().itemLineId(),
-				v.line().quantity(), v.line().color(), v.topColor(), v.customText(), null, v.set(), v.setText()));
+				v.line().quantity(), v.color(), v.topColor(), v.customText(), null, v.set(), v.setText()));
 		}
 
 		// the confirmation email goes out only after this transaction commits (see OrderConfirmationListener)
@@ -115,13 +115,13 @@ public class CheckoutService {
 	}
 
 	// a cart line after validation, with the optional fields cleaned up (blank -> null, ignored when not allowed)
-	private record OrderLineValues(CheckoutRequest.Line line, Color topColor, String customText, boolean set,
+	private record OrderLineValues(CheckoutRequest.Line line, Color color, Color topColor, String customText, boolean set,
 			String setText) {
 	}
 
 	// every line must reference a real item line, a sane quantity, and a color that's offered:
 	// an in-stock color from the colors table, or (with app.colors.per-item=true) one of the item's own colors.
-	// Dual-colour items need a top colour too; custom items need the customer's description.
+	// Dual-colour items need a top colour too; no-colour items get none; custom items need the customer's description.
 	private List<OrderLineValues> validateLines(List<CheckoutRequest.Line> lines) {
 		Set<Integer> itemLineIds = lines.stream()
 			.map(CheckoutRequest.Line::itemLineId)
@@ -149,23 +149,28 @@ public class CheckoutService {
 			if (item == null) {
 				throw badRequest("Item for item line " + line.itemLineId() + " does not exist");
 			}
-			if (line.color() == null) {
-				throw badRequest("Pick a color for " + item.getName());
-			}
-			Set<Color> offered = colorSettings.perItem() ? item.getColors() : inStock;
-			if (!offered.contains(line.color())) {
-				throw badRequest(item.getName() + " is not available in " + line.color());
-			}
-
+			// colour: none for no-colour items (anything sent is ignored), otherwise required and offered;
+			// dual-colour items need a top colour too
+			Color color = null;
 			Color topColor = null;
-			if (item.isBDualColour()) {
-				if (line.topColor() == null) {
-					throw badRequest("Pick a top colour for " + item.getName());
+			if (!item.isBNoColour()) {
+				if (line.color() == null) {
+					throw badRequest("Pick a color for " + item.getName());
 				}
-				if (!offered.contains(line.topColor())) {
-					throw badRequest(item.getName() + " is not available in " + line.topColor());
+				Set<Color> offered = colorSettings.perItem() ? item.getColors() : inStock;
+				if (!offered.contains(line.color())) {
+					throw badRequest(item.getName() + " is not available in " + line.color());
 				}
-				topColor = line.topColor();
+				color = line.color();
+				if (item.isBDualColour()) {
+					if (line.topColor() == null) {
+						throw badRequest("Pick a top colour for " + item.getName());
+					}
+					if (!offered.contains(line.topColor())) {
+						throw badRequest(item.getName() + " is not available in " + line.topColor());
+					}
+					topColor = line.topColor();
+				}
 			}
 
 			String customText = null;
@@ -176,7 +181,7 @@ public class CheckoutService {
 			boolean set = item.isBHasSet() && line.set();
 			String setText = set ? optionalText(line.setText(), "Set details", MAX_SET_TEXT) : null;
 
-			values.add(new OrderLineValues(line, topColor, customText, set, setText));
+			values.add(new OrderLineValues(line, color, topColor, customText, set, setText));
 		}
 		return values;
 	}

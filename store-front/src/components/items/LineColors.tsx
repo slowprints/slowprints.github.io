@@ -2,8 +2,12 @@ import ColorSwatch from "./ColorSwatch";
 import { colorLabel } from "./colors";
 import type { Color } from "./types";
 
-// the colour of a cart/order line: "■ Black", or for dual-colour items "■ Black base" over "■ White top"
-export default function LineColors({ color, topColor, size = 20 }: { color: Color; topColor?: Color | null; size?: number }) {
+// the colour of a cart/order line: "■ Black", or for dual-colour items "■ Black base" over "■ White top";
+// "—" for items without a colour
+export default function LineColors({ color, topColor, size = 20 }: { color: Color | null; topColor?: Color | null; size?: number }) {
+  if (!color) {
+    return <span className="text-muted" title="No colour">—</span>;
+  }
   if (!topColor) {
     return (
       <span className="d-inline-flex align-items-center gap-2">
@@ -26,6 +30,6 @@ export default function LineColors({ color, topColor, size = 20 }: { color: Colo
   );
 }
 
-// "Black" or "Black base, white top" (plain text, e.g. for messages and labels)
-export const lineColorsText = (color: Color, topColor?: Color | null) =>
-  topColor ? `${colorLabel(color)} base, ${colorLabel(topColor).toLowerCase()} top` : colorLabel(color);
+// "Black", "Black base, white top", or null for items without a colour (plain text, e.g. for messages and labels)
+export const lineColorsText = (color: Color | null, topColor?: Color | null) =>
+  !color ? null : topColor ? `${colorLabel(color)} base, ${colorLabel(topColor).toLowerCase()} top` : colorLabel(color);

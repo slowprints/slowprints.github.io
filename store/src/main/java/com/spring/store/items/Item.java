@@ -41,6 +41,10 @@ public class Item {
 	// true: the item is ordered in two colours, a base (bottom layer) and a top colour (column b_dual_colour)
 	private boolean bDualColour = false;
 
+	// true: colour doesn't apply; no colour picker, order lines are saved without a colour (column b_no_colour).
+	// Takes priority over bDualColour
+	private boolean bNoColour = false;
+
 	// colors this item can be ordered in; stored in table item_color (item_id, color)
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(name = "item_color", joinColumns = @JoinColumn(name = "item_id"))
@@ -116,6 +120,16 @@ public class Item {
 	@JsonProperty("dualColour")
 	public void setBDualColour(boolean bDualColour) {
 		this.bDualColour = bDualColour;
+	}
+
+	@JsonProperty("noColour")
+	public boolean isBNoColour() {
+		return bNoColour;
+	}
+
+	@JsonProperty("noColour")
+	public void setBNoColour(boolean bNoColour) {
+		this.bNoColour = bNoColour;
 	}
 
 	public Set<Color> getColors() {

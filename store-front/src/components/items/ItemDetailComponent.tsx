@@ -94,10 +94,12 @@ export default function ItemDetailComponent() {
   const selectedLine = lines.find((l) => l.itemLineId === selectedLineId) ?? null;
   const quantity = Number.parseInt(quantityInput, 10);
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
-  const dualColour = !!item?.dualColour;
+  const noColour = !!item?.noColour; // colour doesn't apply: no picker, ordered without one
+  const dualColour = !noColour && !!item?.dualColour;
   const needsDescription = !!item?.custom;
   const descriptionMissing = needsDescription && customText.trim() === "";
-  const canAdd = !!selectedLine && quantityValid && !!color && (!dualColour || !!topColor) && !descriptionMissing;
+  const colourChosen = noColour || (!!color && (!dualColour || !!topColor));
+  const canAdd = !!selectedLine && quantityValid && colourChosen && !descriptionMissing;
 
   // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
   // size's price; plus how many already in the cart count towards them
@@ -126,7 +128,8 @@ export default function ItemDetailComponent() {
     : undefined;
 
   function handleAddToCart() {
-    if (!item || !selectedLine || !color || !quantityValid || !canAdd) return;
+    if (!item || !selectedLine || !quantityValid || !canAdd) return;
+    const lineColor = noColour ? null : color;
     const lineTopColor = dualColour ? topColor : null;
     const set = item.hasSet && asSet;
     addToCart({
@@ -136,14 +139,14 @@ export default function ItemDetailComponent() {
       sizeLabel: lines.length > 1 ? `Size ${selectedLine.size}` : null,
       unitPrice: selectedLine.price,
       quantity,
-      color,
+      color: lineColor,
       topColor: lineTopColor,
       customText: needsDescription ? customText.trim() : null,
       set,
       setText: set ? setText.trim() || null : null,
     });
     setAddedMessage(
-      `Added ${quantity} × ${item.name}${set ? " as a set" : ""} (${lineColorsText(color, lineTopColor)}) to your cart.`,
+      `Added ${quantity} × ${item.name}${set ? " as a set" : ""}${lineColor ? ` (${lineColorsText(lineColor, lineTopColor)})` : ""} to your cart.`,
     );
   }
 
@@ -238,8 +241,8 @@ export default function ItemDetailComponent() {
                 <div className="invalid-feedback">Enter a whole number from {MIN_QTY} to {MAX_QTY}.</div>
               </div>
 
-              {/* Color: one picker, or base + top colour for dual-colour items */}
-              {colors.length === 0 ? (
+              {/* Color: none for no-colour items, one picker, or base + top colour for dual-colour items */}
+              {noColour ? null : colors.length === 0 ? (
                 <div className="mb-3">
                   <div className="form-label fw-semibold">Color</div>
                   <p className="text-muted">No colors available for this item yet.</p>
@@ -339,8 +342,8 @@ export default function ItemDetailComponent() {
               <button type="button" className="btn btn-primary btn-lg" disabled={!canAdd} onClick={handleAddToCart}>
                 Add to cart
               </button>
-              {!color && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
-              {color && descriptionMissing && <span className="ms-3 text-muted">Describe your {item.name} first</span>}
+              {!noColour && !color && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
+              {colourChosen && descriptionMissing && <span className="ms-3 text-muted">Describe your {item.name} first</span>}
 
               {addedMessage && (
                 <div className="alert alert-success mt-3 d-flex flex-wrap gap-2 align-items-center" role="status">

@@ -35,12 +35,19 @@ class ItemOptionsCheckoutTests {
 	@BeforeEach
 	void resetBookmark() {
 		setBookmark(false, false);
+		setNoColour(false);
 	}
 
 	private void setBookmark(boolean dualColour, boolean hasSet) {
 		Item bookmark = itemRepository.findById(1).orElseThrow();
 		bookmark.setBDualColour(dualColour);
 		bookmark.setBHasSet(hasSet);
+		itemRepository.save(bookmark);
+	}
+
+	private void setNoColour(boolean noColour) {
+		Item bookmark = itemRepository.findById(1).orElseThrow();
+		bookmark.setBNoColour(noColour);
 		itemRepository.save(bookmark);
 	}
 
@@ -124,6 +131,36 @@ class ItemOptionsCheckoutTests {
 		assertEquals("one of each colour", saved.getSetText());
 		assertEquals("Bookmark (Black) - as a set: \"one of each colour\"",
 			OrderConfirmationEmail.describe(orderViewService.getDetails(withSets).lines().get(0)));
+	}
+
+	@Test
+	void noColourItemIsOrderedWithoutAColour() {
+		setNoColour(true);
+		int orderId = checkoutService.checkout(order(
+			new CheckoutRequest.Line(1, 2, null, null, null, false, null))).orderId();
+		OrderItemsLine saved = onlyLine(orderId);
+		assertNull(saved.getColor());
+		assertNull(saved.getTopColor());
+		assertEquals("Bookmark", OrderConfirmationEmail.describe(orderViewService.getDetails(orderId).lines().get(0)));
+	}
+
+	@Test
+	void noColourWinsOverDualColourAndIgnoresColoursSent() {
+		setBookmark(true, false);
+		setNoColour(true);
+		// even an out-of-stock colour is fine: it's dropped, not checked
+		int orderId = checkoutService.checkout(order(
+			new CheckoutRequest.Line(1, 1, Color.YELLOW, Color.WHITE, null, false, null))).orderId();
+		OrderItemsLine saved = onlyLine(orderId);
+		assertNull(saved.getColor());
+		assertNull(saved.getTopColor());
+	}
+
+	@Test
+	void colouredItemStillNeedsAColour() {
+		ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(
+			order(new CheckoutRequest.Line(1, 1, null))));
+		assertTrue(e.getReason().contains("Pick a color"), e.getReason());
 	}
 
 }

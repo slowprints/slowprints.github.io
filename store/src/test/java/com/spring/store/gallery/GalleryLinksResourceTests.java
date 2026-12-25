@@ -34,7 +34,8 @@ class GalleryLinksResourceTests {
 		mvc.perform(get("/item/1").with(httpBasic("guest", "guest")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.hasSet").value(false))
-			.andExpect(jsonPath("$.dualColour").value(false));
+			.andExpect(jsonPath("$.dualColour").value(false))
+			.andExpect(jsonPath("$.noColour").value(false));
 	}
 
 }

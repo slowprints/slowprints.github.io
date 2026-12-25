@@ -42,11 +42,7 @@ export default function OrderLinesTable({ order }: { order: OrderDetails }) {
               </td>
               <td>{line.quantity}</td>
               <td>
-                {line.color ? (
-                  <LineColors color={line.color} topColor={line.topColor} size={18} />
-                ) : (
-                  "—"
-                )}
+                <LineColors color={line.color} topColor={line.topColor} size={18} />
               </td>
               <td className="text-end">{formatPrice(line.unitPrice)}</td>
               <td className="text-end">

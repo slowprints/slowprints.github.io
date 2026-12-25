@@ -151,7 +151,7 @@ export default function CartComponent() {
                     type="button"
                     className="btn btn-sm btn-outline-danger"
                     onClick={() => removeLine(lineKey(line))}
-                    aria-label={`Remove ${line.itemName} (${lineColorsText(line.color, line.topColor)})`}
+                    aria-label={`Remove ${line.itemName}${line.color ? ` (${lineColorsText(line.color, line.topColor)})` : ""}`}
                   >
                     Remove
                   </button>
