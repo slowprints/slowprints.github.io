@@ -3,8 +3,8 @@ import { toCents } from "./money";
 
 // Client-side copy of the backend's DiscountService, so prices shown before checkout
 // match what POST /checkout charges.
-// Universal mode (any active universal rule, applyAll = true): price rules are switched off;
-//   the whole cart's quantity counts and the best qualifying percent applies to every line.
+// Universal mode (any active universal rule, applyAll = true): price rules are switched off; the rules apply
+//   to every item, but each item counts on its own: its quantity (all sizes and colours) picks its percent.
 // Price mode (no universal rules):
 //   - lines are grouped by unit price ("price bucket"), across different items
 //   - a rule applies when the bucket's combined quantity >= minQuantity
@@ -16,6 +16,7 @@ import { toCents } from "./money";
 export type PriceableLine = {
   unitPrice: number;
   quantity: number;
+  itemId?: number; // universal mode counts quantity per item
   itemLineId?: number; // with colors: used to spot a mixture of colors
   colors?: string[];
 };
@@ -68,6 +69,10 @@ export function rulesForPrice(rules: DiscountRule[], price: number): DiscountRul
 // total quantity of every line
 export const totalQuantity = (lines: PriceableLine[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
 
+// quantity of one item in these lines (all sizes and colours)
+export const quantityOfItem = (lines: PriceableLine[], itemId: number) =>
+  totalQuantity(lines.filter((l) => l.itemId === itemId));
+
 // combined quantity per price bucket (key = unit price in cents)
 export function quantityByPrice(lines: PriceableLine[]): Map<number, number> {
   const totals = new Map<number, number>();
@@ -95,11 +100,17 @@ export function priceLines(lines: PriceableLine[], rules: DiscountRule[], mixedR
   let percentFor: (line: PriceableLine) => number;
 
   if (universal.length > 0) {
-    // universal mode: best percent whose threshold the whole cart reaches, on every line
-    const total = totalQuantity(lines);
-    const best = universal.reduce(
-      (max, r) => (total >= r.minQuantity ? Math.max(max, clampPercent(r.discountPercent)) : max), 0);
-    percentFor = () => best;
+    // universal mode: each item's own quantity picks the best percent for its lines
+    // (a line without an itemId counts on its own)
+    const qtyByItem = new Map<number, number>();
+    for (const line of lines) {
+      if (line.itemId !== undefined) qtyByItem.set(line.itemId, (qtyByItem.get(line.itemId) ?? 0) + line.quantity);
+    }
+    percentFor = (line) => {
+      const qty = line.itemId !== undefined ? qtyByItem.get(line.itemId) ?? 0 : line.quantity;
+      return universal.reduce(
+        (max, r) => (qty >= r.minQuantity ? Math.max(max, clampPercent(r.discountPercent)) : max), 0);
+    };
   } else {
     // price mode: best qualifying percent for each price bucket
     const bucketQty = quantityByPrice(lines);

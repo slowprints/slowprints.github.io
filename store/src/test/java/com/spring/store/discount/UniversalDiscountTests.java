@@ -69,15 +69,18 @@ class UniversalDiscountTests {
 	}
 
 	@Test
-	void universalRuleCountsEveryItemAndDiscountsEveryLine() {
+	void universalRuleCountsEachItemOnItsOwn() {
 		universalRule(5, 15, true);
-		// 2 bookmarks ($2.00) + 3 small keychains ($1.20) = 5 items of mixed prices
-		OrderDiscountBreakdown totals = order(1, 2, 3, 3);
+		// keychain: 3 of size 2 ($0.50) + 2 of size 1 ($0.40) = 5 of the same item -> 15% on both lines;
+		// 1 bookmark doesn't reach 5 on its own, and the keychains don't count towards it
+		OrderDiscountBreakdown totals = order(2, 3, 3, 2, 1, 1);
 		assertEquals(15.0, totals.lines().get(0).discountPercent());
 		assertEquals(15.0, totals.lines().get(1).discountPercent());
-		assertEquals(money("3.20"), totals.orderSubtotal());
-		assertEquals(money("0.48"), totals.totalDiscount());
-		assertEquals(money("2.72"), totals.grandTotal());
+		assertEquals(0.0, totals.lines().get(2).discountPercent());
+		// $1.50 + $0.80 + $1.00 = $3.30; discount $0.23 + $0.12 = $0.35
+		assertEquals(money("3.30"), totals.orderSubtotal());
+		assertEquals(money("0.35"), totals.totalDiscount());
+		assertEquals(money("2.95"), totals.grandTotal());
 	}
 
 	@Test
@@ -94,7 +97,7 @@ class UniversalDiscountTests {
 		universalRule(5, 10, true);
 		universalRule(10, 20, true);
 		assertEquals(10.0, order(1, 9).lines().get(0).discountPercent());
-		assertEquals(20.0, order(1, 7, 3, 3).lines().get(1).discountPercent());
+		assertEquals(20.0, order(2, 7, 3, 3).lines().get(1).discountPercent());
 	}
 
 	@Test

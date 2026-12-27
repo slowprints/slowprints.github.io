@@ -8,7 +8,7 @@ import ItemGallery from "./ItemGallery";
 import { lineColorsText } from "./LineColors";
 import { colorLabel, sortColors } from "./colors";
 import { formatCents, formatPrice, toCents } from "../../utils/money";
-import { formatPercent, priceLines, quantityByPrice, rulesForPrice, totalQuantity, universalRules,
+import { formatPercent, priceLines, quantityByPrice, quantityOfItem, rulesForPrice, universalRules,
   type PriceableLine, type PricedLine } from "../../utils/pricing";
 import { useDiscountRules, useMixedColors } from "../discount/DiscountRulesContext";
 import type { Color, Item, ItemLine, ItemPhoto } from "./types";
@@ -143,15 +143,17 @@ export default function ItemDetailComponent() {
   const universal = universalRules(rules);
   const universalMode = universal.length > 0;
   const matchingRules = universalMode ? universal : selectedLine ? rulesForPrice(rules, selectedLine.price) : [];
+  // universal mode: only this item counts (all its sizes and colours)
   const inCartCounted = universalMode
-    ? totalQuantity(cartLines)
+    ? item ? quantityOfItem(cartLines, item.id) : 0
     : selectedLine
       ? quantityByPrice(cartLines).get(toCents(selectedLine.price)) ?? 0
       : 0;
   // what this quantity would cost once added (priced together with the current cart, including a mixture of
   // colors: other colours of this size already in the cart count too)
   const newLines: PriceableLine[] = selectedLine
-    ? groups.map((g) => ({ unitPrice: selectedLine.price, quantity: g.quantity, itemLineId: selectedLine.itemLineId, colors: g.colors }))
+    ? groups.map((g) => ({ unitPrice: selectedLine.price, quantity: g.quantity, itemId: selectedLine.itemId,
+        itemLineId: selectedLine.itemLineId, colors: g.colors }))
     : [];
   const combine = (priced: PricedLine[]): PricedLine | null =>
     priced.length === 0
@@ -267,7 +269,7 @@ export default function ItemDetailComponent() {
                 <div className="discount-note-box mb-3">
                   {matchingRules.map((rule) => (
                     <div key={rule.id} className="fw-semibold">
-                      Buy {rule.minQuantity}+{universalMode && " items"}, save{" "}
+                      Buy {rule.minQuantity}+, save{" "}
                       {showMixed && <s className="fw-normal opacity-75 me-1">{formatPercent(rule.discountPercent)}</s>}
                       {formatPercent(shownPercent(rule.discountPercent))}
                       {showMixed && <span className="fw-normal small"> (mixture of colors)</span>}

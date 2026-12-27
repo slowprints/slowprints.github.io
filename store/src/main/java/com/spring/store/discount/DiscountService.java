@@ -73,7 +73,9 @@ public class DiscountService {
 			BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(line.getQuantity()))
 				.setScale(SCALE, ROUNDING);
 
-			working.add(new Working(line.getItemLineId(), line.getQuantity(), unitPrice, lineSubtotal,
+			// which item the line belongs to (all its sizes); a deleted item line counts on its own
+			String itemKey = itemLine != null ? "item:" + itemLine.getItemId() : "line:" + line.getItemLineId();
+			working.add(new Working(line.getItemLineId(), itemKey, line.getQuantity(), unitPrice, lineSubtotal,
 				mixedItemLineIds.contains(line.getItemLineId())));
 			qtyByPriceKey.merge(priceKey(unitPrice), line.getQuantity(), Integer::sum);
 		}
@@ -95,16 +97,20 @@ public class DiscountService {
 		// discount percent for each line, in the same order as working
 		List<Double> percents = new ArrayList<>();
 		if (!universalRules.isEmpty()) {
-			// universal mode (price rules are switched off): the whole order's quantity counts,
-			// and the best qualifying percent applies to every line
-			int totalQty = working.stream().mapToInt(Working::quantity).sum();
-			double best = 0;
-			for (DiscountRule rule : universalRules) {
-				if (totalQty >= rule.getMinQuantity()) {
-					best = Math.max(best, clampPercent(rule.getDiscountPercent()));
-				}
+			// universal mode (price rules are switched off): the rules apply to every item, but each item counts
+			// on its own: its quantity (all sizes and colours together) picks the best qualifying percent for its lines
+			Map<String, Integer> qtyByItem = new HashMap<>();
+			for (Working w : working) {
+				qtyByItem.merge(w.itemKey, w.quantity, Integer::sum);
 			}
-			for (int i = 0; i < working.size(); i++) {
+			for (Working w : working) {
+				int itemQty = qtyByItem.get(w.itemKey);
+				double best = 0;
+				for (DiscountRule rule : universalRules) {
+					if (itemQty >= rule.getMinQuantity()) {
+						best = Math.max(best, clampPercent(rule.getDiscountPercent()));
+					}
+				}
 				percents.add(best);
 			}
 		} else {
@@ -194,7 +200,7 @@ public class DiscountService {
 	}
 
 	// internal per-line scratch record
-	private record Working(int itemLineId, int quantity, BigDecimal unitPrice, BigDecimal lineSubtotal, boolean mixed) {
+	private record Working(int itemLineId, String itemKey, int quantity, BigDecimal unitPrice, BigDecimal lineSubtotal, boolean mixed) {
 	}
 
 }

@@ -2,7 +2,7 @@ import { formatPercent, universalRules } from "../../utils/pricing";
 import { useDiscountRules, useMixedColors } from "./DiscountRulesContext";
 import "./discount.css";
 
-// "Discount Quantities" table of the universal rules (buy X of anything, get Y% off).
+// "Discount Quantities" table of the universal rules (buy X of one item, get Y% off; each item counts on its own).
 // Shows nothing when there are no active universal rules.
 export default function DiscountTable() {
   const rules = universalRules(useDiscountRules());
