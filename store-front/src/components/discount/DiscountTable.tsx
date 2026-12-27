@@ -28,7 +28,7 @@ export default function DiscountTable() {
           ))}
         </tbody>
       </table>
-      <p className="text-center text-secondary small mb-0">These rules apply to all items.</p>
+      <p className="text-center text-secondary small mb-0">These rules apply to all items of the same color.</p>
       {mixedColors.text && <p className="text-center text-secondary small mt-2 mb-0">{mixedColors.text}</p>}
     </section>
   );

@@ -171,6 +171,10 @@ export default function ItemDetailComponent() {
     ? combine(priceLines(newLines, rules, mixedColors.reductionPercent).lines)?.percent ?? 0
     : 0;
   const discountFromCart = !!cost && cost.percent > percentAlone && inCartCounted > 0;
+  // the discount box and "add N more" hint show reduced percents once "Mixture of colors" is picked (or the cart
+  // already has this size in another colour); the cost line shows what's actually charged
+  const showMixed = mixedColors.reductionPercent > 0 && (perUnitActive || !!cost?.mixed);
+  const shownPercent = (percent: number) => (showMixed ? percent * (1 - mixedColors.reductionPercent / 100) : percent);
   // the next threshold not yet reached, for an "add N more" hint
   const nextRule = quantityValid
     ? matchingRules.find((r) => inCartCounted + quantity < r.minQuantity)
@@ -263,7 +267,10 @@ export default function ItemDetailComponent() {
                 <div className="discount-note-box mb-3">
                   {matchingRules.map((rule) => (
                     <div key={rule.id} className="fw-semibold">
-                      Buy {rule.minQuantity}+{universalMode && " items"}, save {formatPercent(rule.discountPercent)}
+                      Buy {rule.minQuantity}+{universalMode && " items"}, save{" "}
+                      {showMixed && <s className="fw-normal opacity-75 me-1">{formatPercent(rule.discountPercent)}</s>}
+                      {formatPercent(shownPercent(rule.discountPercent))}
+                      {showMixed && <span className="fw-normal small"> (mixture of colors)</span>}
                     </div>
                   ))}
                   <div className="small">
@@ -430,6 +437,9 @@ export default function ItemDetailComponent() {
                     {!perUnitActive && " (your cart has this size in another colour)"}.
                   </div>
                 )}
+                {perUnitActive && !cost?.mixed && (cost?.percent ?? 0) > 0 && (
+                  <div className="small text-muted">All the same colour so far, so the full discount applies.</div>
+                )}
                 {discountFromCart && cost && (
                   <div className="small text-success">
                     {formatPercent(cost.percent)} off because of the {inCartCounted} in your cart
@@ -439,7 +449,7 @@ export default function ItemDetailComponent() {
                   <div className="small text-success">
                     Add {nextRule.minQuantity - inCartCounted - quantity} more
                     {universalMode ? " of the same item" : ` at ${formatPrice(selectedLine.price)}`} to
-                    save {formatPercent(cost?.mixed ? nextRule.discountPercent * (1 - mixedColors.reductionPercent / 100) : nextRule.discountPercent)}.
+                    save {formatPercent(shownPercent(nextRule.discountPercent))}.
                   </div>
                 )}
               </div>
