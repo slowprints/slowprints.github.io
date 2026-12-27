@@ -123,7 +123,7 @@ class OrderConfirmationEmailTests {
 			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co", null, null);
 
-		InfoSettings info = new InfoSettings("Next <steps>", "Pay & go:");
+		InfoSettings info = new InfoSettings("Next <steps>", "Pay & go:", null);
 
 		OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings, info);
 

@@ -4,7 +4,7 @@ import { submitCheckout, type CheckoutResponse } from "../../api/CheckoutApiServ
 import LineColors, { lineColorsText } from "../items/LineColors";
 import { formatCents, formatPrice } from "../../utils/money";
 import { formatPercent, priceLines } from "../../utils/pricing";
-import { useDiscountRules } from "../discount/DiscountRulesContext";
+import { useDiscountRules, useMixedColors } from "../discount/DiscountRulesContext";
 import { lineKey, useCart } from "./CartContext";
 
 const MAX_QTY = 999;
@@ -25,7 +25,8 @@ export default function CartComponent() {
 
   const rules = useDiscountRules();
   // same rules/rounding as the backend, so this total is what checkout will charge
-  const priced = priceLines(lines, rules);
+  const mixedColors = useMixedColors();
+  const priced = priceLines(lines, rules, mixedColors.reductionPercent);
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -138,7 +139,10 @@ export default function CartComponent() {
                     <>
                       <s className="text-muted small me-1">{formatCents(priced.lines[index].subtotalCents)}</s>
                       {formatCents(priced.lines[index].totalCents)}
-                      <div className="small text-success">{formatPercent(priced.lines[index].percent)} quantity discount</div>
+                      <div className="small text-success">
+                        {formatPercent(priced.lines[index].percent)} quantity discount
+                        {priced.lines[index].mixed && <span className="text-muted" title={mixedColors.text ?? undefined}> (mixture of colors)</span>}
+                      </div>
                     </>
                   ) : (
                     formatCents(priced.lines[index].subtotalCents)

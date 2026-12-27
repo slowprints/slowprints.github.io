@@ -8,8 +8,9 @@ import ItemGallery from "./ItemGallery";
 import { lineColorsText } from "./LineColors";
 import { colorLabel, sortColors } from "./colors";
 import { formatCents, formatPrice, toCents } from "../../utils/money";
-import { formatPercent, priceLines, quantityByPrice, rulesForPrice, totalQuantity, universalRules } from "../../utils/pricing";
-import { useDiscountRules } from "../discount/DiscountRulesContext";
+import { formatPercent, priceLines, quantityByPrice, rulesForPrice, totalQuantity, universalRules,
+  type PriceableLine, type PricedLine } from "../../utils/pricing";
+import { useDiscountRules, useMixedColors } from "../discount/DiscountRulesContext";
 import type { Color, Item, ItemLine, ItemPhoto } from "./types";
 
 const MIN_QTY = 1;
@@ -35,6 +36,7 @@ export default function ItemDetailComponent() {
   const { id } = useParams<{ id: string }>();
   const { addToCart, lines: cartLines } = useCart();
   const rules = useDiscountRules();
+  const mixedColors = useMixedColors();
 
   const [item, setItem] = useState<Item | null>(null);
   const [lines, setLines] = useState<ItemLine[]>([]);
@@ -100,7 +102,6 @@ export default function ItemDetailComponent() {
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
   const layerCount = item?.colourLayers ?? 1; // 0 = colour doesn't apply: no picker, ordered without one
   const noColour = layerCount === 0;
-  const chosenColors = layerColors.filter((c): c is Color => !!c);
   const needsDescription = !!item?.custom;
   const descriptionMissing = needsDescription && customText.trim() === "";
   const complete = (cs: (Color | null)[]) => cs.length === layerCount && cs.every((c) => !!c);
@@ -124,6 +125,19 @@ export default function ItemDetailComponent() {
   }
   const canAdd = !!selectedLine && quantityValid && colourChosen && !descriptionMissing;
 
+  // what "Add to cart" adds: one cart line per colour combination
+  // (4 bookmarks as black, black, red, blue -> 2 black, 1 red, 1 blue)
+  const groups: { colors: Color[]; quantity: number }[] = [];
+  if (quantityValid) {
+    const rows = noColour ? [[]] : perUnitActive ? unitRows : [layerColors];
+    for (const row of rows) {
+      const rowColors = row.filter((c): c is Color => !!c);
+      const existing = groups.find((g) => JSON.stringify(g.colors) === JSON.stringify(rowColors));
+      if (existing) existing.quantity += 1;
+      else groups.push({ colors: rowColors, quantity: perUnitActive ? 1 : quantity });
+    }
+  }
+
   // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
   // size's price; plus how many already in the cart count towards them
   const universal = universalRules(rules);
@@ -134,16 +148,28 @@ export default function ItemDetailComponent() {
     : selectedLine
       ? quantityByPrice(cartLines).get(toCents(selectedLine.price)) ?? 0
       : 0;
-  // what this quantity would cost once added (priced together with the current cart)
-  const cost =
-    selectedLine && quantityValid
-      ? priceLines([...cartLines, { unitPrice: selectedLine.price, quantity }], rules).lines[cartLines.length]
-      : null;
+  // what this quantity would cost once added (priced together with the current cart, including a mixture of
+  // colors: other colours of this size already in the cart count too)
+  const newLines: PriceableLine[] = selectedLine
+    ? groups.map((g) => ({ unitPrice: selectedLine.price, quantity: g.quantity, itemLineId: selectedLine.itemLineId, colors: g.colors }))
+    : [];
+  const combine = (priced: PricedLine[]): PricedLine | null =>
+    priced.length === 0
+      ? null
+      : priced.reduce((a, b) => ({
+          subtotalCents: a.subtotalCents + b.subtotalCents,
+          discountCents: a.discountCents + b.discountCents,
+          totalCents: a.totalCents + b.totalCents,
+          percent: Math.max(a.percent, b.percent),
+          mixed: a.mixed || b.mixed,
+        }));
+  const cost = selectedLine && quantityValid
+    ? combine(priceLines([...cartLines, ...newLines], rules, mixedColors.reductionPercent).lines.slice(cartLines.length))
+    : null;
   // percent this quantity would get on its own; if the cart's items push it higher, say so next to the cost
-  const percentAlone =
-    selectedLine && quantityValid
-      ? priceLines([{ unitPrice: selectedLine.price, quantity }], rules).lines[0].percent
-      : 0;
+  const percentAlone = selectedLine && quantityValid
+    ? combine(priceLines(newLines, rules, mixedColors.reductionPercent).lines)?.percent ?? 0
+    : 0;
   const discountFromCart = !!cost && cost.percent > percentAlone && inCartCounted > 0;
   // the next threshold not yet reached, for an "add N more" hint
   const nextRule = quantityValid
@@ -153,14 +179,6 @@ export default function ItemDetailComponent() {
   function handleAddToCart() {
     if (!item || !selectedLine || !quantityValid || !canAdd) return;
     const set = item.hasSet && asSet;
-    // one cart line per colour combination: 4 bookmarks as black, black, red, blue -> 2 black, 1 red, 1 blue
-    const groups: { colors: Color[]; quantity: number }[] = [];
-    const rows = noColour ? [[]] : perUnitActive ? unitRows.map((r) => r as Color[]) : [chosenColors];
-    for (const rowColors of rows) {
-      const existing = groups.find((g) => JSON.stringify(g.colors) === JSON.stringify(rowColors));
-      if (existing) existing.quantity += 1;
-      else groups.push({ colors: rowColors, quantity: perUnitActive ? 1 : quantity });
-    }
     for (const g of groups) {
       addToCart({
         itemLineId: selectedLine.itemLineId,
@@ -283,7 +301,7 @@ export default function ItemDetailComponent() {
               ) : (
                 <>
                   {perUnitAvailable && (
-                    <div className="mb-3">
+                    <div className="mb-3 d-flex flex-wrap align-items-center gap-2">
                       <div className="btn-group btn-group-sm" role="group" aria-label="Colours for this quantity">
                         <button
                           type="button"
@@ -299,14 +317,17 @@ export default function ItemDetailComponent() {
                           aria-pressed={perUnitActive}
                           onClick={() => setPerUnit(true)}
                         >
-                          {layerCount > 1 ? "Different colours for each" : "A colour for each"}
+                          Mixture of colors
                         </button>
                       </div>
+                      {mixedColors.text && mixedColors.reductionPercent > 0 && matchingRules.length > 0 && (
+                        <span className="small text-muted mixed-colors-note">{mixedColors.text}</span>
+                      )}
                     </div>
                   )}
                   {perUnit && !perUnitAvailable && !orderingSet && quantityValid && quantity > MAX_PER_UNIT && (
                     <p className="small text-muted">
-                      Picking a colour for each works up to {MAX_PER_UNIT}. For more, add them to the cart in smaller batches.
+                      Picking a mixture of colors works up to {MAX_PER_UNIT}. For more, add them to the cart in smaller batches.
                     </p>
                   )}
                   {perUnitActive ? (
@@ -403,6 +424,12 @@ export default function ItemDetailComponent() {
                     </>
                   )}
                 </p>
+                {cost?.mixed && cost.percent > 0 && (
+                  <div className="small text-muted">
+                    Discount reduced by {formatPercent(mixedColors.reductionPercent)} for a mixture of colors
+                    {!perUnitActive && " (your cart has this size in another colour)"}.
+                  </div>
+                )}
                 {discountFromCart && cost && (
                   <div className="small text-success">
                     {formatPercent(cost.percent)} off because of the {inCartCounted} in your cart
@@ -412,7 +439,7 @@ export default function ItemDetailComponent() {
                   <div className="small text-success">
                     Add {nextRule.minQuantity - inCartCounted - quantity} more
                     {universalMode ? " of the same item" : ` at ${formatPrice(selectedLine.price)}`} to
-                    save {formatPercent(nextRule.discountPercent)}.
+                    save {formatPercent(cost?.mixed ? nextRule.discountPercent * (1 - mixedColors.reductionPercent / 100) : nextRule.discountPercent)}.
                   </div>
                 )}
               </div>

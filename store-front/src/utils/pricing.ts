@@ -10,14 +10,22 @@ import { toCents } from "./money";
 //   - a rule applies when the bucket's combined quantity >= minQuantity
 //   - if several rules qualify for a bucket, the highest percent wins (they don't stack)
 //   - each line's discount = its subtotal x percent, rounded half-up to the cent
+// Mixture of colors (both modes): when the same item line (size) is in the cart in more than one colour
+// combination, those lines' percent is cut by mixedReductionPercent (50 -> 10% becomes 5%).
 
-export type PriceableLine = { unitPrice: number; quantity: number };
+export type PriceableLine = {
+  unitPrice: number;
+  quantity: number;
+  itemLineId?: number; // with colors: used to spot a mixture of colors
+  colors?: string[];
+};
 
 export type PricedLine = {
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
   percent: number; // 0 when no discount applies
+  mixed: boolean; // part of a mixture of colors (percent already reduced)
 };
 
 export type PricedCart = {
@@ -70,7 +78,19 @@ export function quantityByPrice(lines: PriceableLine[]): Map<number, number> {
   return totals;
 }
 
-export function priceLines(lines: PriceableLine[], rules: DiscountRule[]): PricedCart {
+// item lines that appear with more than one colour combination (lines without a colour never count)
+export function mixedItemLineIds(lines: PriceableLine[]): Set<number> {
+  const combos = new Map<number, Set<string>>();
+  for (const line of lines) {
+    if (line.itemLineId === undefined || !line.colors?.length) continue;
+    const set = combos.get(line.itemLineId) ?? new Set<string>();
+    set.add(JSON.stringify(line.colors));
+    combos.set(line.itemLineId, set);
+  }
+  return new Set([...combos].filter(([, set]) => set.size > 1).map(([id]) => id));
+}
+
+export function priceLines(lines: PriceableLine[], rules: DiscountRule[], mixedReductionPercent = 0): PricedCart {
   const universal = universalRules(rules);
   let percentFor: (line: PriceableLine) => number;
 
@@ -93,11 +113,14 @@ export function priceLines(lines: PriceableLine[], rules: DiscountRule[]): Price
     percentFor = (line) => percentByPrice.get(toCents(line.unitPrice)) ?? 0;
   }
 
+  const mixedIds = mixedItemLineIds(lines);
+  const factor = 1 - clampPercent(mixedReductionPercent) / 100;
   const priced = lines.map((line) => {
     const subtotalCents = toCents(line.unitPrice) * line.quantity;
-    const percent = percentFor(line);
+    const mixed = line.itemLineId !== undefined && mixedIds.has(line.itemLineId);
+    const percent = mixed ? percentFor(line) * factor : percentFor(line);
     const discountCents = Math.round((subtotalCents * percent) / 100);
-    return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, percent };
+    return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, percent, mixed };
   });
 
   const sum = (pick: (l: PricedLine) => number) => priced.reduce((s, l) => s + pick(l), 0);

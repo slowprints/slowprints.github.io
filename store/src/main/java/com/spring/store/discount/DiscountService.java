@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,11 +31,14 @@ public class DiscountService {
 	private final OrderItemsLineRepository orderItemsLineRepository;
 	private final ItemLineRepository itemLineRepository;
 	private final DiscountRuleRepository discountRuleRepository;
+	private final DiscountSettings settings;
 
 	public DiscountService(OrderRepository orderRepository,
 			OrderItemsLineRepository orderItemsLineRepository,
 			ItemLineRepository itemLineRepository,
-			DiscountRuleRepository discountRuleRepository) {
+			DiscountRuleRepository discountRuleRepository,
+			DiscountSettings settings) {
+		this.settings = settings;
 		this.orderRepository = orderRepository;
 		this.orderItemsLineRepository = orderItemsLineRepository;
 		this.itemLineRepository = itemLineRepository;
@@ -55,6 +59,10 @@ public class DiscountService {
 		Map<Integer, ItemLine> itemLinesById = itemLineRepository.findAllById(itemLineIds).stream()
 			.collect(Collectors.toMap(ItemLine::getItemLineId, il -> il));
 
+		// a mixture of colors: the same item line (one size of one design) ordered in more than one colour
+		// combination. Printing one design in one colour costs less, so these lines get a smaller discount
+		Set<Integer> mixedItemLineIds = mixedItemLineIds(lines);
+
 		// per-line working data + combined quantity per price bucket
 		List<Working> working = new ArrayList<>();
 		Map<String, Integer> qtyByPriceKey = new HashMap<>();
@@ -65,7 +73,8 @@ public class DiscountService {
 			BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(line.getQuantity()))
 				.setScale(SCALE, ROUNDING);
 
-			working.add(new Working(line.getItemLineId(), line.getQuantity(), unitPrice, lineSubtotal));
+			working.add(new Working(line.getItemLineId(), line.getQuantity(), unitPrice, lineSubtotal,
+				mixedItemLineIds.contains(line.getItemLineId())));
 			qtyByPriceKey.merge(priceKey(unitPrice), line.getQuantity(), Integer::sum);
 		}
 
@@ -121,6 +130,9 @@ public class DiscountService {
 		for (int i = 0; i < working.size(); i++) {
 			Working w = working.get(i);
 			double percent = percents.get(i);
+			if (w.mixed) {
+				percent = percent * settings.mixedColorsFactor();
+			}
 
 			BigDecimal discountAmount = w.lineSubtotal
 				.multiply(BigDecimal.valueOf(percent))
@@ -139,6 +151,24 @@ public class DiscountService {
 		BigDecimal grandTotal = orderSubtotal.subtract(totalDiscount).setScale(SCALE, ROUNDING);
 
 		return new OrderDiscountBreakdown(orderId, lineBreakdowns, orderSubtotal, totalDiscount, grandTotal);
+	}
+
+	// item lines that appear with more than one colour combination (lines without a colour never count)
+	static Set<Integer> mixedItemLineIds(List<OrderItemsLine> lines) {
+		Map<Integer, Set<List<?>>> combinations = new HashMap<>();
+		for (OrderItemsLine line : lines) {
+			if (line.getColors() == null || line.getColors().isEmpty()) {
+				continue;
+			}
+			combinations.computeIfAbsent(line.getItemLineId(), id -> new HashSet<>()).add(List.copyOf(line.getColors()));
+		}
+		Set<Integer> mixed = new HashSet<>();
+		combinations.forEach((id, combos) -> {
+			if (combos.size() > 1) {
+				mixed.add(id);
+			}
+		});
+		return mixed;
 	}
 
 	// a rule with no real threshold or no real discount is ignored
@@ -164,7 +194,7 @@ public class DiscountService {
 	}
 
 	// internal per-line scratch record
-	private record Working(int itemLineId, int quantity, BigDecimal unitPrice, BigDecimal lineSubtotal) {
+	private record Working(int itemLineId, int quantity, BigDecimal unitPrice, BigDecimal lineSubtotal, boolean mixed) {
 	}
 
 }

@@ -23,7 +23,10 @@ class InfoResourceTests {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.nextSteps").value("Keith will process the order and email you on expected delivery date."))
 			.andExpect(jsonPath("$.payment").value("You can pay upon delivery either through cash or e-transfer:"))
-			.andExpect(jsonPath("$.paymentEmail").value("keith.dang11@gmail.com"));
+			.andExpect(jsonPath("$.paymentEmail").value("keith.dang11@gmail.com"))
+			.andExpect(jsonPath("$.mixedColorsReductionPercent").value(50.0))
+			.andExpect(jsonPath("$.mixedColors").value("Choosing a mixture of colors reduces the quantity discount by 50%. "
+				+ "For example, if the quantity discount for 5 items is 10%, it is reduced to 5%."));
 	}
 
 }

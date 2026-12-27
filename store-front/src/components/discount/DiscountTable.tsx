@@ -1,11 +1,12 @@
 import { formatPercent, universalRules } from "../../utils/pricing";
-import { useDiscountRules } from "./DiscountRulesContext";
+import { useDiscountRules, useMixedColors } from "./DiscountRulesContext";
 import "./discount.css";
 
 // "Discount Quantities" table of the universal rules (buy X of anything, get Y% off).
 // Shows nothing when there are no active universal rules.
 export default function DiscountTable() {
   const rules = universalRules(useDiscountRules());
+  const mixedColors = useMixedColors();
   if (rules.length === 0) return null;
 
   return (
@@ -28,6 +29,7 @@ export default function DiscountTable() {
         </tbody>
       </table>
       <p className="text-center text-secondary small mb-0">These rules apply to all items.</p>
+      {mixedColors.text && <p className="text-center text-secondary small mt-2 mb-0">{mixedColors.text}</p>}
     </section>
   );
 }

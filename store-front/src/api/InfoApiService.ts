@@ -6,6 +6,8 @@ export type StoreInfo = {
   nextSteps: string;
   payment: string; // followed by paymentEmail
   paymentEmail: string;
+  mixedColors: string | null; // note on the reduced discount for a mixture of colors
+  mixedColorsReductionPercent: number; // 50: a mixture of colors gets half the quantity discount
 };
 
 export const retrieveStoreInfo = () => apiClient.get<StoreInfo>("/info");

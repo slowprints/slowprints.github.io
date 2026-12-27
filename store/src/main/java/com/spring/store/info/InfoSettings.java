@@ -9,5 +9,8 @@ public record InfoSettings(
 		// what happens after an order is placed
 		String nextSteps,
 		// how to pay; followed by the e-transfer address (app.mail.payment-email)
-		String payment) {
+		String payment,
+		// note on the reduced discount for a mixture of colors; {reduction} and {example} are filled in
+		// from app.discount.mixed-colors-reduction-percent (see InfoResource)
+		String mixedColors) {
 }
