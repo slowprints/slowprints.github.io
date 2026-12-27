@@ -42,8 +42,7 @@ export default function CartComponent() {
       lines: lines.map((l) => ({
         itemLineId: l.itemLineId,
         quantity: l.quantity,
-        color: l.color,
-        topColor: l.topColor ?? null,
+        colors: l.colors,
         customText: l.customText ?? null,
         set: !!l.set,
         setText: l.set ? l.setText ?? null : null,
@@ -132,7 +131,7 @@ export default function CartComponent() {
                   />
                 </td>
                 <td>
-                  <LineColors color={line.color} topColor={line.topColor} />
+                  <LineColors colors={line.colors} />
                 </td>
                 <td className="text-end">
                   {priced.lines[index].discountCents > 0 ? (
@@ -151,7 +150,7 @@ export default function CartComponent() {
                     type="button"
                     className="btn btn-sm btn-outline-danger"
                     onClick={() => removeLine(lineKey(line))}
-                    aria-label={`Remove ${line.itemName}${line.color ? ` (${lineColorsText(line.color, line.topColor)})` : ""}`}
+                    aria-label={`Remove ${line.itemName}${line.colors.length ? ` (${lineColorsText(line.colors)})` : ""}`}
                   >
                     Remove
                   </button>

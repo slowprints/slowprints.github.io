@@ -11,9 +11,8 @@ export type CartLine = {
   sizeLabel: string | null; // e.g. "Size 2"; null when the item only comes in one size
   unitPrice: number;
   quantity: number;
-  color: Color | null; // the only colour, or the base colour of a dual-colour item; null for no-colour items
+  colors: Color[]; // one per colour layer, bottom layer first; empty for items without a colour
   // optional so carts saved before these existed still load
-  topColor?: Color | null; // dual-colour items only
   customText?: string | null; // the customer's description of a custom item
   set?: boolean; // ordered as a set
   setText?: string | null; // what the set should include
@@ -33,10 +32,18 @@ type CartContextType = {
 // the cart lives in the browser until checkout, so it survives page refreshes
 const STORAGE_KEY = "store.cart";
 
+// carts saved before colour layers stored { color, topColor } instead of colors
+type SavedLine = CartLine & { color?: Color | null; topColor?: Color | null };
+
+function upgradeLine({ color, topColor, ...line }: SavedLine): CartLine {
+  if (Array.isArray(line.colors)) return line;
+  return { ...line, colors: [color, topColor].filter((c): c is Color => !!c) };
+}
+
 function loadCart(): CartLine[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(upgradeLine) : [];
   } catch {
     return [];
   }
@@ -54,8 +61,7 @@ function saveCart(lines: CartLine[]) {
 export const lineKey = (line: CartLine) =>
   JSON.stringify([
     line.itemLineId,
-    line.color,
-    line.topColor ?? null,
+    line.colors, // order matters: black under white isn't white under black
     line.customText ?? null,
     !!line.set,
     line.set ? line.setText ?? null : null,

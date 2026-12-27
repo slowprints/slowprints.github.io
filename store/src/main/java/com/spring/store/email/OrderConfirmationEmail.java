@@ -3,12 +3,14 @@ package com.spring.store.email;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
 import org.springframework.web.util.HtmlUtils;
 
 import com.spring.store.info.InfoSettings;
+import com.spring.store.items.Color;
 import com.spring.store.orderview.OrderDetails;
 
 // the order confirmation email: a plain-text version and an HTML version of the same content.
@@ -122,20 +124,30 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 
 	/* ---------- formatting ---------- */
 
+	// "Black"; "Black base, white top"; "Black bottom, white, green top"; null for no colours
+	static String coloursText(List<Color> colors) {
+		if (colors == null || colors.isEmpty()) return null;
+		List<String> names = colors.stream().map(c -> label(c.name())).toList();
+		if (names.size() == 1) return names.get(0);
+		StringBuilder t = new StringBuilder(names.get(0)).append(names.size() == 2 ? " base" : " bottom");
+		for (int k = 1; k < names.size(); k++) {
+			t.append(", ").append(names.get(k).toLowerCase(Locale.ROOT));
+		}
+		return t.append(" top").toString();
+	}
+
 	// "Cup Holder (Size 2, Black) - description: "Luffy" (script)";
-	// dual colour: "Bookmark (Black base, White top)"; sets: "... - as a set: "one of each colour""
+	// layers: "Bookmark (Black base, white top)", "Bookmark (Black bottom, white, green top)"; sets: "... - as a set: "one of each colour""
 	public static String describe(OrderDetails.Line line) {
 		StringBuilder d = new StringBuilder(titleCase(line.itemName()));
 		StringBuilder details = new StringBuilder();
 		if (line.multipleSizes() && line.size() != null) {
 			details.append("Size ").append(line.size());
 		}
-		if (line.color() != null) {
+		String colours = coloursText(line.colors());
+		if (colours != null) {
 			if (details.length() > 0) details.append(", ");
-			details.append(label(line.color().name()));
-			if (line.topColor() != null) {
-				details.append(" base, ").append(label(line.topColor().name()).toLowerCase(Locale.ROOT)).append(" top");
-			}
+			details.append(colours);
 		}
 		if (details.length() > 0) d.append(" (").append(details).append(")");
 		if (line.customText() != null && !line.customText().isBlank()) {

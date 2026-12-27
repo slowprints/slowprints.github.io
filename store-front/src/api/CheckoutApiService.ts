@@ -13,8 +13,7 @@ export type CheckoutRequest = {
   lines: {
     itemLineId: number;
     quantity: number;
-    color: Color | null; // the only colour, or the base colour of a dual-colour item; null for no-colour items
-    topColor: Color | null; // dual-colour items only
+    colors: Color[]; // one per colour layer of the item, bottom layer first; empty for items without a colour
     customText: string | null; // the customer's description; custom items only
     set: boolean; // ordered as a set; items that offer sets only
     setText: string | null; // what the set should include

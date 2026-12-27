@@ -34,25 +34,22 @@ class ItemOptionsCheckoutTests {
 
 	@BeforeEach
 	void resetBookmark() {
-		setBookmark(false, false);
-		setNoColour(false);
+		setBookmark(1, false);
 	}
 
-	private void setBookmark(boolean dualColour, boolean hasSet) {
+	private void setBookmark(int colourLayers, boolean hasSet) {
 		Item bookmark = itemRepository.findById(1).orElseThrow();
-		bookmark.setBDualColour(dualColour);
+		bookmark.setColourLayers(colourLayers);
 		bookmark.setBHasSet(hasSet);
-		itemRepository.save(bookmark);
-	}
-
-	private void setNoColour(boolean noColour) {
-		Item bookmark = itemRepository.findById(1).orElseThrow();
-		bookmark.setBNoColour(noColour);
 		itemRepository.save(bookmark);
 	}
 
 	private static CheckoutRequest order(CheckoutRequest.Line line) {
 		return new CheckoutRequest("Nami", "Navigator", "1 Orange Town", "nami@example.com", null, List.of(line));
+	}
+
+	private static CheckoutRequest.Line bookmark(Color... colors) {
+		return new CheckoutRequest.Line(1, 1, List.of(colors), null, false, null);
 	}
 
 	private OrderItemsLine onlyLine(int orderId) {
@@ -61,106 +58,101 @@ class ItemOptionsCheckoutTests {
 		return lines.get(0);
 	}
 
+	private String reason(CheckoutRequest request) {
+		return assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(request)).getReason();
+	}
+
 	@Test
-	void dualColourItemSavesBothColours() {
-		setBookmark(true, false);
-		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 2, Color.BLACK, Color.WHITE, null, false, null))).orderId();
+	void twoLayerItemSavesBaseAndTop() {
+		setBookmark(2, false);
+		int orderId = checkoutService.checkout(order(bookmark(Color.BLACK, Color.WHITE))).orderId();
 
-		OrderItemsLine saved = onlyLine(orderId);
-		assertEquals(Color.BLACK, saved.getColor());
-		assertEquals(Color.WHITE, saved.getTopColor());
-
+		assertEquals(List.of(Color.BLACK, Color.WHITE), onlyLine(orderId).getColors());
 		OrderDetails.Line detail = orderViewService.getDetails(orderId).lines().get(0);
-		assertEquals(Color.WHITE, detail.topColor());
+		assertEquals(List.of(Color.BLACK, Color.WHITE), detail.colors());
 		assertEquals("Bookmark (Black base, white top)", OrderConfirmationEmail.describe(detail));
 	}
 
 	@Test
-	void dualColourItemNeedsATopColourThatIsInStock() {
-		setBookmark(true, false);
-		ResponseStatusException missing = assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(
-			order(new CheckoutRequest.Line(1, 1, Color.BLACK))));
-		assertTrue(missing.getReason().contains("top colour"), missing.getReason());
+	void fourLayerItemKeepsTheLayerOrder() {
+		setBookmark(4, false);
+		int orderId = checkoutService.checkout(order(bookmark(Color.WHITE, Color.BLACK, Color.WHITE, Color.RED))).orderId();
 
-		ResponseStatusException outOfStock = assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(
-			order(new CheckoutRequest.Line(1, 1, Color.BLACK, Color.YELLOW, null, false, null))));
-		assertTrue(outOfStock.getReason().contains("not available in YELLOW"), outOfStock.getReason());
+		assertEquals(List.of(Color.WHITE, Color.BLACK, Color.WHITE, Color.RED), onlyLine(orderId).getColors());
+		assertEquals("Bookmark (White bottom, black, white, red top)",
+			OrderConfirmationEmail.describe(orderViewService.getDetails(orderId).lines().get(0)));
 	}
 
 	@Test
-	void singleColourItemIgnoresATopColour() {
-		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 1, Color.BLACK, Color.WHITE, null, false, null))).orderId();
-		assertNull(onlyLine(orderId).getTopColor());
+	void layeredItemNeedsExactlyOneInStockColourPerLayer() {
+		setBookmark(3, false);
+		assertTrue(reason(order(bookmark(Color.BLACK, Color.WHITE))).contains("Pick 3 colours"));
+		assertTrue(reason(order(bookmark(Color.BLACK, Color.WHITE, Color.RED, Color.GREEN))).contains("Pick 3 colours"));
+		assertTrue(reason(order(bookmark(Color.BLACK, Color.YELLOW, Color.RED))).contains("not available in YELLOW"));
+	}
+
+	@Test
+	void singleColourItemRejectsExtraColours() {
+		assertTrue(reason(order(bookmark(Color.BLACK, Color.WHITE))).contains("Pick a color"));
+	}
+
+	@Test
+	void colouredItemStillNeedsAColour() {
+		assertTrue(reason(order(new CheckoutRequest.Line(1, 1, null))).contains("Pick a color"));
+		assertTrue(reason(order(new CheckoutRequest.Line(1, 1, null, null, false, null))).contains("Pick a color"));
+	}
+
+	@Test
+	void zeroLayerItemIsOrderedWithoutAColourAndIgnoresColoursSent() {
+		setBookmark(0, false);
+		// even an out-of-stock colour is fine: it's dropped, not checked
+		int orderId = checkoutService.checkout(order(bookmark(Color.YELLOW, Color.WHITE))).orderId();
+		assertEquals(List.of(), onlyLine(orderId).getColors());
+		assertEquals("Bookmark", OrderConfirmationEmail.describe(orderViewService.getDetails(orderId).lines().get(0)));
+	}
+
+	@Test
+	void colourLayersMustBeInRange() {
+		Item item = itemRepository.findById(1).orElseThrow();
+		assertThrows(IllegalArgumentException.class, () -> item.setColourLayers(5));
+		assertThrows(IllegalArgumentException.class, () -> item.setColourLayers(-1));
 	}
 
 	@Test
 	void customItemSavesTheCustomersDescription() {
 		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(6, 1, Color.SILVER, null, "  A tag that says ZORO  ", false, null))).orderId();
+			new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), "  A tag that says ZORO  ", false, null))).orderId();
 		assertEquals("A tag that says ZORO", onlyLine(orderId).getCustomText());
 	}
 
 	@Test
 	void customItemNeedsADescription() {
-		ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(
-			order(new CheckoutRequest.Line(6, 1, Color.SILVER, null, "   ", false, null))));
-		assertTrue(e.getReason().contains("description of your engraved tag"), e.getReason());
+		assertTrue(reason(order(new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), "   ", false, null)))
+			.contains("description of your engraved tag"));
 	}
 
 	@Test
 	void nonCustomItemDropsCustomText() {
 		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 1, Color.BLACK, null, "sneaky", false, null))).orderId();
+			new CheckoutRequest.Line(1, 1, List.of(Color.BLACK), "sneaky", false, null))).orderId();
 		assertNull(onlyLine(orderId).getCustomText());
 	}
 
 	@Test
 	void setIsSavedOnlyForItemsThatOfferSets() {
 		int noSets = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 3, Color.BLACK, null, null, true, "one of each"))).orderId();
+			new CheckoutRequest.Line(1, 3, List.of(Color.BLACK), null, true, "one of each"))).orderId();
 		assertFalse(onlyLine(noSets).isBSet());
 		assertNull(onlyLine(noSets).getSetText());
 
-		setBookmark(false, true);
+		setBookmark(1, true);
 		int withSets = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 3, Color.BLACK, null, null, true, " one of each colour "))).orderId();
+			new CheckoutRequest.Line(1, 3, List.of(Color.BLACK), null, true, " one of each colour "))).orderId();
 		OrderItemsLine saved = onlyLine(withSets);
 		assertTrue(saved.isBSet());
 		assertEquals("one of each colour", saved.getSetText());
 		assertEquals("Bookmark (Black) - as a set: \"one of each colour\"",
 			OrderConfirmationEmail.describe(orderViewService.getDetails(withSets).lines().get(0)));
-	}
-
-	@Test
-	void noColourItemIsOrderedWithoutAColour() {
-		setNoColour(true);
-		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 2, null, null, null, false, null))).orderId();
-		OrderItemsLine saved = onlyLine(orderId);
-		assertNull(saved.getColor());
-		assertNull(saved.getTopColor());
-		assertEquals("Bookmark", OrderConfirmationEmail.describe(orderViewService.getDetails(orderId).lines().get(0)));
-	}
-
-	@Test
-	void noColourWinsOverDualColourAndIgnoresColoursSent() {
-		setBookmark(true, false);
-		setNoColour(true);
-		// even an out-of-stock colour is fine: it's dropped, not checked
-		int orderId = checkoutService.checkout(order(
-			new CheckoutRequest.Line(1, 1, Color.YELLOW, Color.WHITE, null, false, null))).orderId();
-		OrderItemsLine saved = onlyLine(orderId);
-		assertNull(saved.getColor());
-		assertNull(saved.getTopColor());
-	}
-
-	@Test
-	void colouredItemStillNeedsAColour() {
-		ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> checkoutService.checkout(
-			order(new CheckoutRequest.Line(1, 1, null))));
-		assertTrue(e.getReason().contains("Pick a color"), e.getReason());
 	}
 
 }

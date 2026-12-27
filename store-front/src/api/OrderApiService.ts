@@ -11,8 +11,7 @@ export type OrderDetailsLine = {
   size: number | null;
   multipleSizes: boolean; // show "Size N" only when the item comes in several sizes
   quantity: number;
-  color: Color | null; // the only colour, or the base colour of a dual-colour item
-  topColor: Color | null; // dual-colour items only
+  colors: Color[]; // one per colour layer, bottom layer first; empty for items without a colour
   customText: string | null; // the customer's description of a custom item
   customFont: string | null;
   set: boolean; // ordered as a set

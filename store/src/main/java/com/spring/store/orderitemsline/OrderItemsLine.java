@@ -1,10 +1,14 @@
 package com.spring.store.orderitemsline;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.spring.store.items.Color;
 import com.spring.store.items.Font;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,13 +31,9 @@ public class OrderItemsLine {
 
 	private int quantity;
 
-	// the only colour, or the base (bottom layer) colour of a dual-colour item
-	@Enumerated(EnumType.STRING)
-	private Color color;
-
-	// second colour of a dual-colour item (top layer); null for single-colour items
-	@Enumerated(EnumType.STRING)
-	private Color topColor;
+	// one colour per layer, bottom layer first; empty for items without a colour (column colors, e.g. "BLACK,GREEN")
+	@Convert(converter = ColorListConverter.class)
+	private List<Color> colors = new ArrayList<>();
 
 	// personalization for custom items; both nullable (only allowed when the item is custom).
 	// customText is the customer's description of what they want made
@@ -53,18 +53,17 @@ public class OrderItemsLine {
 		// required by JPA
 	}
 
-	public OrderItemsLine(int orderId, int itemLineId, int quantity, Color color,
+	public OrderItemsLine(int orderId, int itemLineId, int quantity, List<Color> colors,
 			String customText, Font customFont) {
-		this(orderId, itemLineId, quantity, color, null, customText, customFont, false, null);
+		this(orderId, itemLineId, quantity, colors, customText, customFont, false, null);
 	}
 
-	public OrderItemsLine(int orderId, int itemLineId, int quantity, Color color, Color topColor,
+	public OrderItemsLine(int orderId, int itemLineId, int quantity, List<Color> colors,
 			String customText, Font customFont, boolean bSet, String setText) {
 		this.orderId = orderId;
 		this.itemLineId = itemLineId;
 		this.quantity = quantity;
-		this.color = color;
-		this.topColor = topColor;
+		this.colors = colors == null ? new ArrayList<>() : new ArrayList<>(colors);
 		this.customText = customText;
 		this.customFont = customFont;
 		this.bSet = bSet;
@@ -103,12 +102,12 @@ public class OrderItemsLine {
 		this.quantity = quantity;
 	}
 
-	public Color getColor() {
-		return color;
+	public List<Color> getColors() {
+		return colors;
 	}
 
-	public void setColor(Color color) {
-		this.color = color;
+	public void setColors(List<Color> colors) {
+		this.colors = colors == null ? new ArrayList<>() : new ArrayList<>(colors);
 	}
 
 	public String getCustomText() {
@@ -125,14 +124,6 @@ public class OrderItemsLine {
 
 	public void setCustomFont(Font customFont) {
 		this.customFont = customFont;
-	}
-
-	public Color getTopColor() {
-		return topColor;
-	}
-
-	public void setTopColor(Color topColor) {
-		this.topColor = topColor;
 	}
 
 	@JsonProperty("set")

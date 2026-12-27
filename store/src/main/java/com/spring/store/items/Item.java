@@ -38,12 +38,11 @@ public class Item {
 	// true: the item page offers "order as a set" (column b_has_set)
 	private boolean bHasSet = false;
 
-	// true: the item is ordered in two colours, a base (bottom layer) and a top colour (column b_dual_colour)
-	private boolean bDualColour = false;
+	public static final int MAX_COLOUR_LAYERS = 4;
 
-	// true: colour doesn't apply; no colour picker, order lines are saved without a colour (column b_no_colour).
-	// Takes priority over bDualColour
-	private boolean bNoColour = false;
+	// how many colours the item is ordered in, bottom layer first (column colour_layers):
+	// 0 = colour doesn't apply (no picker), 1 = one colour, 2 = base + top, ... up to MAX_COLOUR_LAYERS
+	private int colourLayers = 1;
 
 	// colors this item can be ordered in; stored in table item_color (item_id, color)
 	@ElementCollection(fetch = FetchType.EAGER)
@@ -112,24 +111,15 @@ public class Item {
 		this.bHasSet = bHasSet;
 	}
 
-	@JsonProperty("dualColour")
-	public boolean isBDualColour() {
-		return bDualColour;
+	public int getColourLayers() {
+		return colourLayers;
 	}
 
-	@JsonProperty("dualColour")
-	public void setBDualColour(boolean bDualColour) {
-		this.bDualColour = bDualColour;
-	}
-
-	@JsonProperty("noColour")
-	public boolean isBNoColour() {
-		return bNoColour;
-	}
-
-	@JsonProperty("noColour")
-	public void setBNoColour(boolean bNoColour) {
-		this.bNoColour = bNoColour;
+	public void setColourLayers(int colourLayers) {
+		if (colourLayers < 0 || colourLayers > MAX_COLOUR_LAYERS) {
+			throw new IllegalArgumentException("colourLayers must be between 0 and " + MAX_COLOUR_LAYERS);
+		}
+		this.colourLayers = colourLayers;
 	}
 
 	public Set<Color> getColors() {

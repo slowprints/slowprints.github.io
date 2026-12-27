@@ -23,8 +23,7 @@ export type Item = {
   description: string | null; // shown on the item page; null until written
   colors: Color[]; // colors this item can be ordered in
   hasSet: boolean; // item page offers "order as a set"
-  dualColour: boolean; // ordered in two colours: a base (bottom layer) and a top colour
-  noColour: boolean; // colour doesn't apply: no picker, ordered without a colour (wins over dualColour)
+  colourLayers: number; // colours it's ordered in, bottom layer first: 0 = no colour, 1 = one, 2 = base + top, up to 4
 };
 
 // mirrors com.spring.store.itemline.ItemLine: one size of an item, with its price

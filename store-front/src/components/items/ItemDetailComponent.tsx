@@ -44,8 +44,7 @@ export default function ItemDetailComponent() {
 
   const [selectedLineId, setSelectedLineId] = useState<number | null>(null);
   const [quantityInput, setQuantityInput] = useState<string>("1"); // string so the box can be cleared while typing
-  const [color, setColor] = useState<Color | null>(null); // the only colour, or the base colour
-  const [topColor, setTopColor] = useState<Color | null>(null); // dual-colour items only
+  const [layerColors, setLayerColors] = useState<(Color | null)[]>([]); // one per colour layer, bottom first
   const [customText, setCustomText] = useState<string>(""); // custom items: what the customer wants made
   const [asSet, setAsSet] = useState<boolean>(false); // items with sets: order as a set
   const [setText, setSetText] = useState<string>(""); // what the set should include
@@ -55,8 +54,7 @@ export default function ItemDetailComponent() {
     if (!id) return;
     setLoading(true);
     setError(null);
-    setColor(null);
-    setTopColor(null);
+    setLayerColors([]);
     setCustomText("");
     setAsSet(false);
     setSetText("");
@@ -80,9 +78,9 @@ export default function ItemDetailComponent() {
         setColors(offered);
         // defaults: first size, quantity 1 (set above), first color -> "Add to cart" works right away
         setSelectedLineId(sorted[0]?.itemLineId ?? null);
-        setColor(offered[0] ?? null);
-        // dual colour: start with two different colours so the two layers are visible
-        if (itemResponse.data.dualColour) setTopColor(offered[1] ?? offered[0] ?? null);
+        // one colour per layer, each different where possible so the layers are visible
+        setLayerColors(Array.from({ length: itemResponse.data.colourLayers ?? 1 },
+          (_, i) => (offered.length ? offered[i % offered.length] : null)));
       })
       .catch((err) => {
         console.log(err);
@@ -94,11 +92,12 @@ export default function ItemDetailComponent() {
   const selectedLine = lines.find((l) => l.itemLineId === selectedLineId) ?? null;
   const quantity = Number.parseInt(quantityInput, 10);
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
-  const noColour = !!item?.noColour; // colour doesn't apply: no picker, ordered without one
-  const dualColour = !noColour && !!item?.dualColour;
+  const layerCount = item?.colourLayers ?? 1; // 0 = colour doesn't apply: no picker, ordered without one
+  const noColour = layerCount === 0;
+  const chosenColors = layerColors.filter((c): c is Color => !!c);
   const needsDescription = !!item?.custom;
   const descriptionMissing = needsDescription && customText.trim() === "";
-  const colourChosen = noColour || (!!color && (!dualColour || !!topColor));
+  const colourChosen = noColour || (layerColors.length === layerCount && chosenColors.length === layerCount);
   const canAdd = !!selectedLine && quantityValid && colourChosen && !descriptionMissing;
 
   // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
@@ -129,8 +128,7 @@ export default function ItemDetailComponent() {
 
   function handleAddToCart() {
     if (!item || !selectedLine || !quantityValid || !canAdd) return;
-    const lineColor = noColour ? null : color;
-    const lineTopColor = dualColour ? topColor : null;
+    const lineColors = noColour ? [] : chosenColors;
     const set = item.hasSet && asSet;
     addToCart({
       itemLineId: selectedLine.itemLineId,
@@ -139,14 +137,13 @@ export default function ItemDetailComponent() {
       sizeLabel: lines.length > 1 ? `Size ${selectedLine.size}` : null,
       unitPrice: selectedLine.price,
       quantity,
-      color: lineColor,
-      topColor: lineTopColor,
+      colors: lineColors,
       customText: needsDescription ? customText.trim() : null,
       set,
       setText: set ? setText.trim() || null : null,
     });
     setAddedMessage(
-      `Added ${quantity} × ${item.name}${set ? " as a set" : ""}${lineColor ? ` (${lineColorsText(lineColor, lineTopColor)})` : ""} to your cart.`,
+      `Added ${quantity} × ${item.name}${set ? " as a set" : ""}${lineColors.length ? ` (${lineColorsText(lineColors)})` : ""} to your cart.`,
     );
   }
 
@@ -241,19 +238,25 @@ export default function ItemDetailComponent() {
                 <div className="invalid-feedback">Enter a whole number from {MIN_QTY} to {MAX_QTY}.</div>
               </div>
 
-              {/* Color: none for no-colour items, one picker, or base + top colour for dual-colour items */}
+              {/* Color: none for 0 layers, one picker, or one per layer (bottom first) */}
               {noColour ? null : colors.length === 0 ? (
                 <div className="mb-3">
                   <div className="form-label fw-semibold">Color</div>
                   <p className="text-muted">No colors available for this item yet.</p>
                 </div>
-              ) : dualColour ? (
-                <>
-                  <ColorPicker label="Base colour" hint="bottom layer" colors={colors} value={color} onChange={setColor} />
-                  <ColorPicker label="Top colour" hint="top layer" colors={colors} value={topColor} onChange={setTopColor} />
-                </>
+              ) : layerCount === 1 ? (
+                <ColorPicker label="Color" colors={colors} value={layerColors[0] ?? null} onChange={(c) => setLayerColors([c])} />
               ) : (
-                <ColorPicker label="Color" colors={colors} value={color} onChange={setColor} />
+                Array.from({ length: layerCount }, (_, i) => (
+                  <ColorPicker
+                    key={i}
+                    label={layerCount === 2 ? (i === 0 ? "Base colour" : "Top colour") : `Layer ${i + 1} colour`}
+                    hint={i === 0 ? "bottom layer" : i === layerCount - 1 ? "top layer" : undefined}
+                    colors={colors}
+                    value={layerColors[i] ?? null}
+                    onChange={(c) => setLayerColors((cur) => cur.map((old, j) => (j === i ? c : old)))}
+                  />
+                ))
               )}
 
               {/* Custom items: the customer describes what they'd like made */}
@@ -342,7 +345,7 @@ export default function ItemDetailComponent() {
               <button type="button" className="btn btn-primary btn-lg" disabled={!canAdd} onClick={handleAddToCart}>
                 Add to cart
               </button>
-              {!noColour && !color && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
+              {!noColour && !colourChosen && colors.length > 0 && <span className="ms-3 text-muted">Pick a color first</span>}
               {colourChosen && descriptionMissing && <span className="ms-3 text-muted">Describe your {item.name} first</span>}
 
               {addedMessage && (
