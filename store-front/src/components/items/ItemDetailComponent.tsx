@@ -14,6 +14,7 @@ import type { Color, Item, ItemLine, ItemPhoto } from "./types";
 
 const MIN_QTY = 1;
 const MAX_QTY = 999;
+const MAX_PER_UNIT = 20; // "a colour for each" offered up to this quantity (one row of pickers per item)
 const MAX_CUSTOM_TEXT = 500; // same limits as CheckoutService
 const MAX_SET_TEXT = 500;
 
@@ -45,6 +46,9 @@ export default function ItemDetailComponent() {
   const [selectedLineId, setSelectedLineId] = useState<number | null>(null);
   const [quantityInput, setQuantityInput] = useState<string>("1"); // string so the box can be cleared while typing
   const [layerColors, setLayerColors] = useState<(Color | null)[]>([]); // one per colour layer, bottom first
+  const [perUnit, setPerUnit] = useState<boolean>(false); // quantity > 1: pick colours for each item separately
+  // per-item colours, by item index; an unset entry uses layerColors (the "one colour" choice)
+  const [unitColors, setUnitColors] = useState<(Color | null)[][]>([]);
   const [customText, setCustomText] = useState<string>(""); // custom items: what the customer wants made
   const [asSet, setAsSet] = useState<boolean>(false); // items with sets: order as a set
   const [setText, setSetText] = useState<string>(""); // what the set should include
@@ -55,6 +59,8 @@ export default function ItemDetailComponent() {
     setLoading(true);
     setError(null);
     setLayerColors([]);
+    setPerUnit(false);
+    setUnitColors([]);
     setCustomText("");
     setAsSet(false);
     setSetText("");
@@ -97,7 +103,25 @@ export default function ItemDetailComponent() {
   const chosenColors = layerColors.filter((c): c is Color => !!c);
   const needsDescription = !!item?.custom;
   const descriptionMissing = needsDescription && customText.trim() === "";
-  const colourChosen = noColour || (layerColors.length === layerCount && chosenColors.length === layerCount);
+  const complete = (cs: (Color | null)[]) => cs.length === layerCount && cs.every((c) => !!c);
+  // "a colour for each": offered when there's more than one item to colour, up to MAX_PER_UNIT
+  // a set is made in one colour choice (all blue, or all blue base / black top), so no per-item colours for sets
+  const orderingSet = !!item?.hasSet && asSet;
+  const perUnitAvailable =
+    !noColour && !orderingSet && colors.length > 0 && quantityValid && quantity > 1 && quantity <= MAX_PER_UNIT;
+  const perUnitActive = perUnit && perUnitAvailable;
+  const unitRows = perUnitActive ? Array.from({ length: quantity }, (_, i) => unitColors[i] ?? layerColors) : [];
+  const colourChosen = noColour || (perUnitActive ? unitRows.every(complete) : complete(layerColors));
+
+  function setUnitColor(unit: number, layer: number, color: Color) {
+    setUnitColors((cur) => {
+      const next = [...cur];
+      const row = [...(next[unit] ?? layerColors)];
+      row[layer] = color;
+      next[unit] = row;
+      return next;
+    });
+  }
   const canAdd = !!selectedLine && quantityValid && colourChosen && !descriptionMissing;
 
   // discounts: universal rules (any item counts) when there are any, otherwise rules for the selected
@@ -128,23 +152,34 @@ export default function ItemDetailComponent() {
 
   function handleAddToCart() {
     if (!item || !selectedLine || !quantityValid || !canAdd) return;
-    const lineColors = noColour ? [] : chosenColors;
     const set = item.hasSet && asSet;
-    addToCart({
-      itemLineId: selectedLine.itemLineId,
-      itemId: item.id,
-      itemName: item.name,
-      sizeLabel: lines.length > 1 ? `Size ${selectedLine.size}` : null,
-      unitPrice: selectedLine.price,
-      quantity,
-      colors: lineColors,
-      customText: needsDescription ? customText.trim() : null,
-      set,
-      setText: set ? setText.trim() || null : null,
-    });
-    setAddedMessage(
-      `Added ${quantity} × ${item.name}${set ? " as a set" : ""}${lineColors.length ? ` (${lineColorsText(lineColors)})` : ""} to your cart.`,
-    );
+    // one cart line per colour combination: 4 bookmarks as black, black, red, blue -> 2 black, 1 red, 1 blue
+    const groups: { colors: Color[]; quantity: number }[] = [];
+    const rows = noColour ? [[]] : perUnitActive ? unitRows.map((r) => r as Color[]) : [chosenColors];
+    for (const rowColors of rows) {
+      const existing = groups.find((g) => JSON.stringify(g.colors) === JSON.stringify(rowColors));
+      if (existing) existing.quantity += 1;
+      else groups.push({ colors: rowColors, quantity: perUnitActive ? 1 : quantity });
+    }
+    for (const g of groups) {
+      addToCart({
+        itemLineId: selectedLine.itemLineId,
+        itemId: item.id,
+        itemName: item.name,
+        sizeLabel: lines.length > 1 ? `Size ${selectedLine.size}` : null,
+        unitPrice: selectedLine.price,
+        quantity: g.quantity,
+        colors: g.colors,
+        customText: needsDescription ? customText.trim() : null,
+        set,
+        setText: set ? setText.trim() || null : null,
+      });
+    }
+    const colourText =
+      groups.length > 1
+        ? groups.map((g) => `${g.quantity} ${lineColorsText(g.colors)?.toLowerCase()}`).join("; ")
+        : lineColorsText(groups[0].colors);
+    setAddedMessage(`Added ${quantity} × ${item.name}${set ? " as a set" : ""}${colourText ? ` (${colourText})` : ""} to your cart.`);
   }
 
   return (
@@ -238,25 +273,60 @@ export default function ItemDetailComponent() {
                 <div className="invalid-feedback">Enter a whole number from {MIN_QTY} to {MAX_QTY}.</div>
               </div>
 
-              {/* Color: none for 0 layers, one picker, or one per layer (bottom first) */}
+              {/* Color: none for 0 layers; otherwise one picker per layer (bottom first), either once for the
+                  whole quantity or, with "a colour for each", once per item */}
               {noColour ? null : colors.length === 0 ? (
                 <div className="mb-3">
                   <div className="form-label fw-semibold">Color</div>
                   <p className="text-muted">No colors available for this item yet.</p>
                 </div>
-              ) : layerCount === 1 ? (
-                <ColorPicker label="Color" colors={colors} value={layerColors[0] ?? null} onChange={(c) => setLayerColors([c])} />
               ) : (
-                Array.from({ length: layerCount }, (_, i) => (
-                  <ColorPicker
-                    key={i}
-                    label={layerCount === 2 ? (i === 0 ? "Base colour" : "Top colour") : `Layer ${i + 1} colour`}
-                    hint={i === 0 ? "bottom layer" : i === layerCount - 1 ? "top layer" : undefined}
-                    colors={colors}
-                    value={layerColors[i] ?? null}
-                    onChange={(c) => setLayerColors((cur) => cur.map((old, j) => (j === i ? c : old)))}
-                  />
-                ))
+                <>
+                  {perUnitAvailable && (
+                    <div className="mb-3">
+                      <div className="btn-group btn-group-sm" role="group" aria-label="Colours for this quantity">
+                        <button
+                          type="button"
+                          className={`btn ${perUnitActive ? "btn-outline-dark" : "btn-dark"}`}
+                          aria-pressed={!perUnitActive}
+                          onClick={() => setPerUnit(false)}
+                        >
+                          {layerCount > 1 ? "Same colours for all" : "One colour for all"}
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn ${perUnitActive ? "btn-dark" : "btn-outline-dark"}`}
+                          aria-pressed={perUnitActive}
+                          onClick={() => setPerUnit(true)}
+                        >
+                          {layerCount > 1 ? "Different colours for each" : "A colour for each"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {perUnit && !perUnitAvailable && !orderingSet && quantityValid && quantity > MAX_PER_UNIT && (
+                    <p className="small text-muted">
+                      Picking a colour for each works up to {MAX_PER_UNIT}. For more, add them to the cart in smaller batches.
+                    </p>
+                  )}
+                  {perUnitActive ? (
+                    unitRows.map((row, unit) =>
+                      layerCount === 1 ? (
+                        <ColorPicker key={unit} label={`#${unit + 1}`} colors={colors} value={row[0] ?? null}
+                          onChange={(c) => setUnitColor(unit, 0, c)} />
+                      ) : (
+                        <div key={unit} className="item-unit-colours mb-3">
+                          <div className="fw-semibold mb-2">#{unit + 1}</div>
+                          <LayerPickers layerCount={layerCount} colors={colors} value={row}
+                            onChange={(layer, c) => setUnitColor(unit, layer, c)} />
+                        </div>
+                      ),
+                    )
+                  ) : (
+                    <LayerPickers layerCount={layerCount} colors={colors} value={layerColors}
+                      onChange={(layer, c) => setLayerColors((cur) => cur.map((old, j) => (j === layer ? c : old)))} />
+                  )}
+                </>
               )}
 
               {/* Custom items: the customer describes what they'd like made */}
@@ -295,6 +365,11 @@ export default function ItemDetailComponent() {
                     />
                     <label htmlFor="asSet" className="form-check-label">Order as a set</label>
                   </div>
+                  {asSet && !noColour && (
+                    <div className="form-text mt-1">
+                      The whole set is made in the {layerCount > 1 ? "colours" : "colour"} picked above.
+                    </div>
+                  )}
                   {asSet && (
                     <div className="mt-2">
                       <label htmlFor="setText" className="form-label small mb-1">
@@ -305,7 +380,7 @@ export default function ItemDetailComponent() {
                         className="form-control item-text-input"
                         rows={2}
                         maxLength={MAX_SET_TEXT}
-                        placeholder="e.g. one of each colour, or 2 black + 3 white"
+                        placeholder="e.g. which designs or sizes to include"
                         value={setText}
                         onChange={(e) => setSetText(e.target.value)}
                       />
@@ -360,6 +435,29 @@ export default function ItemDetailComponent() {
         </div>
       )}
     </div>
+  );
+}
+
+// one colour picker per layer: "Color"; "Base colour"/"Top colour"; or "Layer N colour" (bottom first)
+function LayerPickers({ layerCount, colors, value, onChange }: {
+  layerCount: number;
+  colors: Color[];
+  value: (Color | null)[];
+  onChange: (layer: number, color: Color) => void;
+}) {
+  return (
+    <>
+      {Array.from({ length: layerCount }, (_, i) => (
+        <ColorPicker
+          key={i}
+          label={layerCount === 1 ? "Color" : layerCount === 2 ? (i === 0 ? "Base colour" : "Top colour") : `Layer ${i + 1} colour`}
+          hint={layerCount === 1 ? undefined : i === 0 ? "bottom layer" : i === layerCount - 1 ? "top layer" : undefined}
+          colors={colors}
+          value={value[i] ?? null}
+          onChange={(c) => onChange(i, c)}
+        />
+      ))}
+    </>
   );
 }
 

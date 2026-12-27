@@ -63,7 +63,7 @@ export default function ItemsComponent() {
 
   return (
     <div className="container py-4">
-      <h1 className="mb-4">Items</h1>
+      <h1 className="mb-4">Items for sale</h1>
       {items.length === 0 ? (
         <p>No items yet.</p>
       ) : (
