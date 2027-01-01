@@ -125,10 +125,31 @@ class ItemOptionsCheckoutTests {
 		assertEquals("A tag that says ZORO", onlyLine(orderId).getCustomText());
 	}
 
+	private void setTagDescriptionRequired(boolean required) {
+		Item tag = itemRepository.findById(4).orElseThrow();
+		tag.setBCustomRequired(required);
+		itemRepository.save(tag);
+	}
+
 	@Test
-	void customItemNeedsADescription() {
-		assertTrue(reason(order(new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), "   ", false, null)))
-			.contains("description of your engraved tag"));
+	void customItemDescriptionIsOptionalByDefault() {
+		setTagDescriptionRequired(false);
+		int orderId = checkoutService.checkout(order(
+			new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), "   ", false, null))).orderId();
+		assertNull(onlyLine(orderId).getCustomText());
+	}
+
+	@Test
+	void customItemNeedsADescriptionWhenRequired() {
+		setTagDescriptionRequired(true);
+		try {
+			assertTrue(reason(order(new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), "   ", false, null)))
+				.contains("description of your engraved tag"));
+			assertTrue(reason(order(new CheckoutRequest.Line(6, 1, List.of(Color.SILVER), null, false, null)))
+				.contains("description of your engraved tag"));
+		} finally {
+			setTagDescriptionRequired(false);
+		}
 	}
 
 	@Test

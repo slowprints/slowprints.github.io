@@ -102,8 +102,9 @@ export default function ItemDetailComponent() {
   const quantityValid = Number.isInteger(quantity) && quantity >= MIN_QTY && quantity <= MAX_QTY;
   const layerCount = item?.colourLayers ?? 1; // 0 = colour doesn't apply: no picker, ordered without one
   const noColour = layerCount === 0;
-  const needsDescription = !!item?.custom;
-  const descriptionMissing = needsDescription && customText.trim() === "";
+  const needsDescription = !!item?.custom; // show the "Describe your ..." box
+  const descriptionRequired = needsDescription && !!item?.customRequired;
+  const descriptionMissing = descriptionRequired && customText.trim() === "";
   const complete = (cs: (Color | null)[]) => cs.length === layerCount && cs.every((c) => !!c);
   // "a colour for each": offered when there's more than one item to colour, up to MAX_PER_UNIT
   // a set is made in one colour choice (all blue, or all blue base / black top), so no per-item colours for sets
@@ -194,7 +195,7 @@ export default function ItemDetailComponent() {
         unitPrice: selectedLine.price,
         quantity: g.quantity,
         colors: g.colors,
-        customText: needsDescription ? customText.trim() : null,
+        customText: needsDescription && customText.trim() !== "" ? customText.trim() : null,
         set,
         setText: set ? setText.trim() || null : null,
       });
@@ -362,13 +363,16 @@ export default function ItemDetailComponent() {
               {/* Custom items: the customer describes what they'd like made */}
               {needsDescription && (
                 <div className="mb-3">
-                  <label htmlFor="customText" className="form-label fw-semibold">Describe your {item.name}</label>
+                  <label htmlFor="customText" className="form-label fw-semibold">
+                    Describe your {item.name}
+                    {!descriptionRequired && <span className="fw-normal text-muted"> (optional)</span>}
+                  </label>
                   <textarea
                     id="customText"
                     className="form-control item-text-input"
                     rows={3}
                     maxLength={MAX_CUSTOM_TEXT}
-                    required
+                    required={descriptionRequired}
                     placeholder="What should it say or show? Any details like size, wording or style."
                     value={customText}
                     onChange={(e) => setCustomText(e.target.value)}
@@ -376,7 +380,7 @@ export default function ItemDetailComponent() {
                   <div className="form-text">
                     {customText.length > MAX_CUSTOM_TEXT - 100
                       ? `${MAX_CUSTOM_TEXT - customText.length} characters left`
-                      : "Needed before adding to cart."}
+                      : descriptionRequired ? "Needed before adding to cart." : "Leave blank if you have nothing to add."}
                   </div>
                 </div>
               )}

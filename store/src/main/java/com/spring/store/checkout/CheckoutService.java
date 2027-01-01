@@ -121,7 +121,7 @@ public class CheckoutService {
 
 	// every line must reference a real item line, a sane quantity, and a color that's offered:
 	// an in-stock color from the colors table, or (with app.colors.per-item=true) one of the item's own colors.
-	// One colour per layer (none for items with 0 layers); custom items need the customer's description.
+	// One colour per layer (none for items with 0 layers); custom items take the customer's description (required only with b_custom_required).
 	private List<OrderLineValues> validateLines(List<CheckoutRequest.Line> lines) {
 		Set<Integer> itemLineIds = lines.stream()
 			.map(CheckoutRequest.Line::itemLineId)
@@ -170,7 +170,9 @@ public class CheckoutService {
 
 			String customText = null;
 			if (item.isCustom()) {
-				customText = requireText(line.customText(), "A description of your " + item.getName(), MAX_CUSTOM_TEXT);
+				String field = "A description of your " + item.getName();
+				customText = item.isBCustomRequired() ? requireText(line.customText(), field, MAX_CUSTOM_TEXT)
+					: optionalText(line.customText(), field, MAX_CUSTOM_TEXT);
 			}
 
 			boolean set = item.isBHasSet() && line.set();

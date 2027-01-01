@@ -29,7 +29,11 @@ public class Item {
 	// link to a photo or youtube video; may be null/empty
 	private String media;
 
+	// true: the item page asks the customer to describe what they'd like (custom text)
 	private boolean custom = false;
+
+	// only for custom items: true = the description must be filled in, false = optional (column b_custom_required)
+	private boolean bCustomRequired = false;
 
 	// shown on the item's page; null until one is written (up to 2000 characters)
 	@Column(length = 2000)
@@ -91,6 +95,16 @@ public class Item {
 
 	public void setCustom(boolean custom) {
 		this.custom = custom;
+	}
+
+	@JsonProperty("customRequired")
+	public boolean isBCustomRequired() {
+		return bCustomRequired;
+	}
+
+	@JsonProperty("customRequired")
+	public void setBCustomRequired(boolean bCustomRequired) {
+		this.bCustomRequired = bCustomRequired;
 	}
 
 	public String getDescription() {

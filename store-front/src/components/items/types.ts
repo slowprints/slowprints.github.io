@@ -19,7 +19,8 @@ export type Item = {
   id: number;
   name: string;
   media: string | null; // link to a photo or youtube video
-  custom: boolean;
+  custom: boolean; // item page shows a "Describe your ..." box
+  customRequired: boolean; // custom items only: the description must be filled in (otherwise optional)
   description: string | null; // shown on the item page; null until written
   colors: Color[]; // colors this item can be ordered in
   hasSet: boolean; // item page offers "order as a set"
