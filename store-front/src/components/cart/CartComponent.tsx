@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { submitCheckout, type CheckoutResponse } from "../../api/CheckoutApiService";
 import LineColors, { lineColorsText } from "../items/LineColors";
 import { formatCents, formatPrice } from "../../utils/money";
-import { formatPercent, priceLines } from "../../utils/pricing";
-import { useDiscountRules, useMixedColors } from "../discount/DiscountRulesContext";
+import { deliveryFeeCents, formatPercent, priceLines } from "../../utils/pricing";
+import { useDelivery, useDiscountRules, useMixedColors } from "../discount/DiscountRulesContext";
 import { lineKey, useCart } from "./CartContext";
 
 const MAX_QTY = 999;
@@ -27,6 +27,10 @@ export default function CartComponent() {
   // same rules/rounding as the backend, so this total is what checkout will charge
   const mixedColors = useMixedColors();
   const priced = priceLines(lines, rules, mixedColors.reductionPercent);
+  // delivery fee when the items (after discounts) cost less than the free-delivery amount
+  const delivery = useDelivery();
+  const feeCents = deliveryFeeCents(priced.totalCents, delivery);
+  const toFreeDeliveryCents = feeCents > 0 ? delivery.freeFromCents - priced.totalCents : 0;
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -70,6 +74,7 @@ export default function CartComponent() {
           {placedOrder.totalDiscount > 0 && (
             <p className="mb-1">Quantity discount: −{formatPrice(placedOrder.totalDiscount)}</p>
           )}
+          {placedOrder.deliveryFee > 0 && <p className="mb-1">Delivery fee: {formatPrice(placedOrder.deliveryFee)}</p>}
           <p className="mb-0 fw-semibold">Total: {formatPrice(placedOrder.grandTotal)}</p>
           {placedOrder.confirmationEmail && (
             <p className="mb-0 mt-3">
@@ -163,23 +168,35 @@ export default function CartComponent() {
             ))}
           </tbody>
           <tfoot>
+            {(priced.discountCents > 0 || feeCents > 0) && (
+              <tr>
+                <td colSpan={3}>Subtotal</td>
+                <td className="text-end">{formatCents(priced.subtotalCents)}</td>
+                <td />
+              </tr>
+            )}
             {priced.discountCents > 0 && (
-              <>
-                <tr>
-                  <td colSpan={3}>Subtotal</td>
-                  <td className="text-end">{formatCents(priced.subtotalCents)}</td>
-                  <td />
-                </tr>
-                <tr className="text-success">
-                  <td colSpan={3}>Quantity discount</td>
-                  <td className="text-end">−{formatCents(priced.discountCents)}</td>
-                  <td />
-                </tr>
-              </>
+              <tr className="text-success">
+                <td colSpan={3}>Quantity discount</td>
+                <td className="text-end">−{formatCents(priced.discountCents)}</td>
+                <td />
+              </tr>
+            )}
+            {feeCents > 0 && (
+              <tr>
+                <td colSpan={3}>
+                  Delivery fee
+                  <div className="small text-muted">
+                    Add {formatCents(toFreeDeliveryCents)} more for free delivery
+                  </div>
+                </td>
+                <td className="text-end">{formatCents(feeCents)}</td>
+                <td />
+              </tr>
             )}
             <tr className="fw-bold">
               <td colSpan={3}>Total</td>
-              <td className="text-end">{formatCents(priced.totalCents)}</td>
+              <td className="text-end">{formatCents(priced.totalCents + feeCents)}</td>
               <td />
             </tr>
           </tfoot>

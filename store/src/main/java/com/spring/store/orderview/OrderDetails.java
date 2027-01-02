@@ -6,7 +6,7 @@ import java.util.List;
 import com.spring.store.items.Color;
 import com.spring.store.items.Font;
 
-// one order with its customer, every order item line, and totals (after quantity discounts)
+// one order with its customer, every order item line, and totals (after quantity discounts, plus delivery)
 public record OrderDetails(
 		int orderId,
 		boolean processed,
@@ -16,6 +16,7 @@ public record OrderDetails(
 		List<Line> lines,
 		BigDecimal orderSubtotal,
 		BigDecimal totalDiscount,
+		BigDecimal deliveryFee, // 0 when delivery was free
 		BigDecimal grandTotal) {
 
 	// null fields when the customer row no longer exists (soft reference)

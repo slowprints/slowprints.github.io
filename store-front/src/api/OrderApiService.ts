@@ -32,7 +32,8 @@ export type OrderDetails = {
   lines: OrderDetailsLine[];
   orderSubtotal: number;
   totalDiscount: number;
-  grandTotal: number;
+  deliveryFee: number; // 0 when delivery was free
+  grandTotal: number; // after quantity discounts, plus the delivery fee, plus the delivery fee
 };
 
 export type OrderSummary = {

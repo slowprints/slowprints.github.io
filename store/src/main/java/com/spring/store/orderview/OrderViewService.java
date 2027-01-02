@@ -132,7 +132,7 @@ public class OrderViewService {
 			: new OrderDetails.Customer(null, null, null);
 		return new OrderDetails(order.getId(), order.isBProcessed(), customerInfo, order.getStreetAddress(),
 			order.getDescription(), detailLines,
-			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal());
+			totals.orderSubtotal(), totals.totalDiscount(), totals.deliveryFee(), totals.grandTotal());
 	}
 
 }

@@ -55,6 +55,13 @@ export default function InfoComponent() {
         </section>
       )}
 
+      {info?.delivery && (
+        <section className="info-section mx-auto text-center" aria-labelledby="delivery">
+          <h2 id="delivery" className="h4 mb-3">Delivery</h2>
+          <p className="mb-0">{info.delivery}</p>
+        </section>
+      )}
+
       <DiscountTable />
     </div>
   );

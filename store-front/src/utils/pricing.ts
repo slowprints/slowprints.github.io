@@ -145,3 +145,7 @@ export function priceLines(lines: PriceableLine[], rules: DiscountRule[], mixedR
 
 // "10%" / "12.5%"
 export const formatPercent = (percent: number) => `${Number(percent.toFixed(2))}%`;
+
+// delivery fee for a cart whose items cost itemsCents after discounts (same rule as the backend's DeliverySettings)
+export const deliveryFeeCents = (itemsCents: number, delivery: { feeCents: number; freeFromCents: number }) =>
+  itemsCents < delivery.freeFromCents ? delivery.feeCents : 0;

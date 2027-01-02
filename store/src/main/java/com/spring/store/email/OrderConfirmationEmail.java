@@ -39,9 +39,14 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 			}
 			b.append("\n");
 		}
-		if (order.totalDiscount().signum() > 0) {
+		if (order.totalDiscount().signum() > 0 || hasDeliveryFee(order)) {
 			b.append("\nSubtotal: ").append(money(order.orderSubtotal())).append("\n");
+		}
+		if (order.totalDiscount().signum() > 0) {
 			b.append("Quantity discount: -").append(money(order.totalDiscount())).append("\n");
+		}
+		if (hasDeliveryFee(order)) {
+			b.append("Delivery fee: ").append(money(order.deliveryFee())).append("\n");
 		}
 		b.append("Total: ").append(money(order.grandTotal())).append("\n\n");
 		if (order.streetAddress() != null) {
@@ -72,9 +77,14 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 				.append("</tr>");
 		}
 		StringBuilder totals = new StringBuilder();
-		if (order.totalDiscount().signum() > 0) {
+		if (order.totalDiscount().signum() > 0 || hasDeliveryFee(order)) {
 			totals.append(totalRow("Subtotal", money(order.orderSubtotal()), false));
+		}
+		if (order.totalDiscount().signum() > 0) {
 			totals.append(totalRow("Quantity discount", "-" + money(order.totalDiscount()), false));
+		}
+		if (hasDeliveryFee(order)) {
+			totals.append(totalRow("Delivery fee", money(order.deliveryFee()), false));
 		}
 		totals.append(totalRow("Total", money(order.grandTotal()), true));
 
@@ -183,6 +193,10 @@ public record OrderConfirmationEmail(String to, String subject, String text, Str
 
 	private static String esc(String s) {
 		return HtmlUtils.htmlEscape(s);
+	}
+
+	private static boolean hasDeliveryFee(OrderDetails order) {
+		return order.deliveryFee() != null && order.deliveryFee().signum() > 0;
 	}
 
 }

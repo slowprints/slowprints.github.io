@@ -32,6 +32,7 @@ import com.spring.store.orderitemsline.OrderItemsLine;
 import com.spring.store.orderitemsline.OrderItemsLineRepository;
 import com.spring.store.customer.Customer;
 import com.spring.store.customer.CustomerRepository;
+import com.spring.store.delivery.DeliverySettings;
 
 @Service
 public class CheckoutService {
@@ -46,6 +47,7 @@ public class CheckoutService {
 	private static final int MAX_SET_TEXT = 500;
 
 	private final CustomerRepository customerRepository;
+	private final DeliverySettings deliverySettings;
 	private final OrderRepository orderRepository;
 	private final OrderItemsLineRepository orderItemsLineRepository;
 	private final ItemLineRepository itemLineRepository;
@@ -60,7 +62,9 @@ public class CheckoutService {
 			OrderItemsLineRepository orderItemsLineRepository, ItemLineRepository itemLineRepository,
 			ItemRepository itemRepository, DiscountService discountService,
 			ApplicationEventPublisher events, EmailSettings emailSettings,
-			ColorSettings colorSettings, StockColorRepository stockColorRepository) {
+			ColorSettings colorSettings, StockColorRepository stockColorRepository,
+			DeliverySettings deliverySettings) {
+		this.deliverySettings = deliverySettings;
 		this.customerRepository = customerRepository;
 		this.orderRepository = orderRepository;
 		this.orderItemsLineRepository = orderItemsLineRepository;
@@ -109,9 +113,14 @@ public class CheckoutService {
 		// the confirmation email goes out only after this transaction commits (see OrderConfirmationListener)
 		events.publishEvent(new OrderPlacedEvent(order.getId()));
 
+		// delivery fee from what the items cost after discounts, saved on the order
+		order.setDeliveryFee(deliverySettings.feeFor(discountService.calculate(order.getId()).itemsTotal()));
+		order = orderRepository.save(order);
+
 		OrderDiscountBreakdown totals = discountService.calculate(order.getId());
 		return new CheckoutResponse(order.getId(), customer.getCustomerId(),
-			totals.orderSubtotal(), totals.totalDiscount(), totals.grandTotal(), emailSettings.enabled());
+			totals.orderSubtotal(), totals.totalDiscount(), totals.deliveryFee(), totals.grandTotal(),
+			emailSettings.enabled());
 	}
 
 	// a cart line after validation, with the optional fields cleaned up (blank -> null, ignored when not allowed)

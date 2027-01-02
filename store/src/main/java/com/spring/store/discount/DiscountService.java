@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.spring.store.itemline.ItemLine;
 import com.spring.store.itemline.ItemLineRepository;
+import com.spring.store.order.Order;
 import com.spring.store.order.OrderRepository;
 import com.spring.store.orderitemsline.OrderItemsLine;
 import com.spring.store.orderitemsline.OrderItemsLineRepository;
@@ -46,9 +47,8 @@ public class DiscountService {
 	}
 
 	public OrderDiscountBreakdown calculate(int orderId) {
-		if (!orderRepository.existsById(orderId)) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order " + orderId + " not found");
-		}
+		Order order = orderRepository.findById(orderId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order " + orderId + " not found"));
 
 		List<OrderItemsLine> lines = orderItemsLineRepository.findByOrderIdOrderByIdAsc(orderId);
 
@@ -154,9 +154,11 @@ public class DiscountService {
 
 		orderSubtotal = orderSubtotal.setScale(SCALE, ROUNDING);
 		totalDiscount = totalDiscount.setScale(SCALE, ROUNDING);
-		BigDecimal grandTotal = orderSubtotal.subtract(totalDiscount).setScale(SCALE, ROUNDING);
+		BigDecimal deliveryFee = (order.getDeliveryFee() == null ? BigDecimal.ZERO : order.getDeliveryFee()).setScale(SCALE, ROUNDING);
+		BigDecimal grandTotal = orderSubtotal.subtract(totalDiscount).add(deliveryFee).setScale(SCALE, ROUNDING);
 
-		return new OrderDiscountBreakdown(orderId, lineBreakdowns, orderSubtotal, totalDiscount, grandTotal);
+		return new OrderDiscountBreakdown(orderId, lineBreakdowns, orderSubtotal, totalDiscount, deliveryFee,
+			grandTotal);
 	}
 
 	// item lines that appear with more than one colour combination (lines without a colour never count)

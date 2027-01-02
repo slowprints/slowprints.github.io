@@ -88,7 +88,8 @@ class OrderConfirmationEmailTests {
 		assertTrue(text.contains("1 x Bookmark (Green)  $1.00"), text);
 		assertTrue(text.contains("Subtotal: $4.00"), text);
 		assertTrue(text.contains("Quantity discount: -$0.30"), text);
-		assertTrue(text.contains("Total: $3.70"), text);
+		assertTrue(text.contains("Delivery fee: $3.00"), text); // under $30
+		assertTrue(text.contains("Total: $6.70"), text);
 		assertTrue(text.contains("Delivery address: 77 Orange Town Rd, Toronto, ON"), text);
 		assertTrue(text.contains("Your note: Please leave it at the side door.\nThanks!\n"), text);
 		assertTrue(text.contains("Next Steps"), text);
@@ -120,10 +121,10 @@ class OrderConfirmationEmailTests {
 			"<b>1 Main St</b>",
 			"<i>note</i>",
 			List.of(),
-			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+			BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 		EmailSettings settings = new EmailSettings(true, "a@b.co", "Slow Prints", "a@b.co", "pay@b.co", null, null);
 
-		InfoSettings info = new InfoSettings("Next <steps>", "Pay & go:", null);
+		InfoSettings info = new InfoSettings("Next <steps>", "Pay & go:", null, null);
 
 		OrderConfirmationEmail email = OrderConfirmationEmail.from(order, settings, info);
 

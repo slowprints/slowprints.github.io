@@ -20,12 +20,13 @@ export type CheckoutRequest = {
   }[];
 };
 
-// mirrors com.spring.store.checkout.CheckoutResponse (totals include quantity discounts)
+// mirrors com.spring.store.checkout.CheckoutResponse (grandTotal = items after quantity discounts + delivery fee)
 export type CheckoutResponse = {
   orderId: number;
   customerId: number;
   orderSubtotal: number;
   totalDiscount: number;
+  deliveryFee: number; // 0 when delivery is free
   grandTotal: number;
   confirmationEmail: boolean; // true when a confirmation email will be sent
 };

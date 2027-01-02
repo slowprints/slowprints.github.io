@@ -8,6 +8,9 @@ export type StoreInfo = {
   paymentEmail: string;
   mixedColors: string | null; // note on the reduced discount for a mixture of colors
   mixedColorsReductionPercent: number; // 50: a mixture of colors gets half the quantity discount
+  delivery: string | null; // delivery fee note; null when delivery is free
+  deliveryFee: number; // charged when the items cost less than freeDeliveryFrom (after discounts)
+  freeDeliveryFrom: number;
 };
 
 export const retrieveStoreInfo = () => apiClient.get<StoreInfo>("/info");

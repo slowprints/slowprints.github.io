@@ -24,7 +24,7 @@ import com.spring.store.items.Color;
 
 // Seeded catalog (V2): item line 1 bookmark $1.00, 2 keychain size 2 $0.50, 3 keychain size 1 $0.40.
 // Seeded price rule: $0.50 lines, 5+ -> 10% off.
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:universaldiscount;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = { "spring.datasource.url=jdbc:h2:mem:universaldiscount;DB_CLOSE_DELAY=-1", "app.delivery.fee=0" }) // discounts only, no delivery fee
 @AutoConfigureMockMvc
 class UniversalDiscountTests {
 

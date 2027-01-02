@@ -60,17 +60,23 @@ export default function OrderLinesTable({ order }: { order: OrderDetails }) {
           ))}
         </tbody>
         <tfoot>
+          {(order.totalDiscount > 0 || order.deliveryFee > 0) && (
+            <tr>
+              <td colSpan={4}>Subtotal</td>
+              <td className="text-end">{formatPrice(order.orderSubtotal)}</td>
+            </tr>
+          )}
           {order.totalDiscount > 0 && (
-            <>
-              <tr>
-                <td colSpan={4}>Subtotal</td>
-                <td className="text-end">{formatPrice(order.orderSubtotal)}</td>
-              </tr>
-              <tr className="text-success">
-                <td colSpan={4}>Quantity discount</td>
-                <td className="text-end">−{formatPrice(order.totalDiscount)}</td>
-              </tr>
-            </>
+            <tr className="text-success">
+              <td colSpan={4}>Quantity discount</td>
+              <td className="text-end">−{formatPrice(order.totalDiscount)}</td>
+            </tr>
+          )}
+          {order.deliveryFee > 0 && (
+            <tr>
+              <td colSpan={4}>Delivery fee</td>
+              <td className="text-end">{formatPrice(order.deliveryFee)}</td>
+            </tr>
           )}
           <tr className="fw-bold">
             <td colSpan={4}>Total</td>

@@ -12,5 +12,7 @@ public record InfoSettings(
 		String payment,
 		// note on the reduced discount for a mixture of colors; {reduction} and {example} are filled in
 		// from app.discount.mixed-colors-reduction-percent (see InfoResource)
-		String mixedColors) {
+		String mixedColors,
+		// delivery fee note; {fee} and {freeFrom} are filled in from app.delivery.* (see InfoResource)
+		String delivery) {
 }

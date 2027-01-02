@@ -1,5 +1,7 @@
 package com.spring.store.order;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -27,6 +29,10 @@ public class Order {
 	@Column(length = 1000)
 	private String description;
 
+	// delivery fee charged at checkout (app.delivery.*); 0 when delivery was free
+	@Column(precision = 10, scale = 2)
+	private BigDecimal deliveryFee = BigDecimal.ZERO;
+
 	protected Order() {
 		// required by JPA
 	}
@@ -35,6 +41,14 @@ public class Order {
 		this.customerId = customerId;
 		this.streetAddress = streetAddress;
 		this.bProcessed = bProcessed;
+	}
+
+	public BigDecimal getDeliveryFee() {
+		return deliveryFee;
+	}
+
+	public void setDeliveryFee(BigDecimal deliveryFee) {
+		this.deliveryFee = deliveryFee;
 	}
 
 	public Integer getId() {
