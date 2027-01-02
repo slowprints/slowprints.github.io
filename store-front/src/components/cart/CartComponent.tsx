@@ -217,11 +217,11 @@ export default function CartComponent() {
               autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
           </div>
           <div className="col-12">
-            <label htmlFor="streetAddress" className="form-label">Street address</label>
+            <label htmlFor="streetAddress" className="form-label">Delivery Location / Street address</label>
             <input id="streetAddress" className="form-control" required maxLength={255}
               autoComplete="street-address" placeholder="e.g. 123 Maple St, Unit 4, Toronto, ON M5V 2T6"
               value={streetAddress} onChange={(e) => setStreetAddress(e.target.value)} />
-            <div className="form-text">Where your order will be delivered.</div>
+            <div className="form-text">Where your order will be delivered. Can be an intersection, postal code, or you can inform me via email/ig</div>
           </div>
           <div className="col-12">
             <label htmlFor="email" className="form-label">Email</label>
